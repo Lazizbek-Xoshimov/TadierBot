@@ -23,6 +23,7 @@ public static class ServiceExtensions
         services.AddScoped<IWordRepository, WordRepository>();
         services.AddScoped<IEventRepository, EventRepository>();
         services.AddScoped<IQuizRepository, QuizRepository>();
+        services.AddScoped<ICourseRepository, CourseRepository>();
 
         // 3. Services
         services.AddScoped<IResourceService, ResourceService>();
@@ -37,6 +38,7 @@ public static class ServiceExtensions
         services.AddScoped<IWordService, WordService>();
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<IQuizService, QuizService>();
+        services.AddScoped<ICourseService, CourseService>();
 
         return services;
     }

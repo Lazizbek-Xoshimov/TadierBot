@@ -17,5 +17,10 @@ public interface IUserRepository
     Task<bool> UpdateStatsAsync(long telegramId, int score, int streakDays, string level, DateTime lastStreakDate);
     Task<(int TestsCount, int Rank)> GetUserTestStatsAndRankAsync(long telegramId, int userScore);
     Task<IEnumerable<DTOs.User.LeaderboardUserDto>> GetTopLeaderboardUsersAsync(int count = 20);
+
+    // Kurs video darslari bo'yicha foydalanuvchi progressi
+    Task<IEnumerable<UserCourseProgress>> GetUserCourseProgressByLevelAsync(long telegramId, string level);
+    Task<UserCourseProgress?> GetUserCourseVideoProgressAsync(long telegramId, int videoId);
+    Task<bool> UpsertUserCourseProgressAsync(UserCourseProgress progress);
 }
 

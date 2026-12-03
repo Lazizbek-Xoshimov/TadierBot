@@ -8,6 +8,7 @@ using TadierBot.WebApi.DTOs.User;
 using TadierBot.WebApi.Extensions;
 using TadierBot.WebApi.Helpers;
 using TadierBot.WebApi.Keyboards;
+using TadierBot.WebApi.Models;
 using TadierBot.WebApi.Repositories.Concrete;
 
 namespace TadierBot.WebApi.Services.Concrete;
@@ -401,6 +402,83 @@ public class UserService : IUserService
             TopUsers = topUsers,
             CurrentUser = currentUserDto
         };
+    }
+
+    // ==========================================
+    // Kurs video darslari bo'yicha foydalanuvchi progressi
+    // ==========================================
+
+    private const int CourseBitmapLength = 100;
+    private const int CourseCompletionThresholdPercent = 80;
+    private const int CompletedCourseLessonScore = 20;
+
+    public async Task<Dictionary<int, UserCourseProgress>> GetCourseProgressMapAsync(long telegramId, string level)
+    {
+        var items = await _userRepository.GetUserCourseProgressByLevelAsync(telegramId, level);
+        return items.ToDictionary(p => p.VideoId);
+    }
+
+    public async Task<(UserCourseProgress Progress, int ScoreEarned, UserStatsResponse? UserStats)> RecordCourseProgressAsync(
+        long telegramId,
+        int videoId,
+        IEnumerable<int>? watchedSegments)
+    {
+        var existing = await _userRepository.GetUserCourseVideoProgressAsync(telegramId, videoId)
+            ?? new UserCourseProgress
+            {
+                TelegramId = telegramId,
+                VideoId = videoId,
+                WatchedBitmap = new string('0', CourseBitmapLength),
+                WatchedPercent = 0,
+                IsCompleted = false,
+                RewardGiven = false
+            };
+
+        string mergedBitmap = MergeCourseWatchedBitmap(existing.WatchedBitmap, watchedSegments);
+        int watchedPercent = mergedBitmap.Count(c => c == '1');
+        bool isCompleted = existing.IsCompleted || watchedPercent >= CourseCompletionThresholdPercent;
+
+        existing.WatchedBitmap = mergedBitmap;
+        existing.WatchedPercent = watchedPercent;
+        existing.IsCompleted = isCompleted;
+        if (isCompleted && existing.CompletedAt == null)
+        {
+            existing.CompletedAt = DateTime.UtcNow;
+        }
+
+        int scoreEarned = 0;
+        UserStatsResponse? updatedStats = null;
+        if (isCompleted && !existing.RewardGiven)
+        {
+            existing.RewardGiven = true;
+            scoreEarned = CompletedCourseLessonScore;
+            updatedStats = await AddScoreAndStreakAsync(telegramId, CompletedCourseLessonScore);
+        }
+
+        await _userRepository.UpsertUserCourseProgressAsync(existing);
+        return (existing, scoreEarned, updatedStats);
+    }
+
+    private static string MergeCourseWatchedBitmap(string? existingBitmap, IEnumerable<int>? newSegments)
+    {
+        char[] merged = new char[CourseBitmapLength];
+        for (int i = 0; i < CourseBitmapLength; i++)
+        {
+            merged[i] = existingBitmap != null && i < existingBitmap.Length && existingBitmap[i] == '1' ? '1' : '0';
+        }
+
+        if (newSegments != null)
+        {
+            foreach (int seg in newSegments)
+            {
+                if (seg >= 0 && seg < CourseBitmapLength)
+                {
+                    merged[seg] = '1';
+                }
+            }
+        }
+
+        return new string(merged);
     }
 }
 

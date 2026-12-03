@@ -688,7 +688,7 @@ body {
    ========================================================================== */
 .admin-subnav {
   display: flex;
-  gap: 8px;
+  gap: 4px;
   padding: 4px;
   background: rgba(0, 0, 0, 0.2);
   border-radius: var(--radius-md);
@@ -698,14 +698,15 @@ body {
 .admin-tab-btn,
 .lesen-tab-btn {
   flex: 1;
-  padding: 8px;
+  padding: 8px 4px;
   border: none;
   background: transparent;
   color: var(--hint-color);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.2s ease;
 }
 
@@ -1034,6 +1035,7 @@ body {
 
 .nav-item {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1041,19 +1043,23 @@ body {
   background: transparent;
   border: none;
   cursor: pointer;
-  padding: 6px 0;
+  padding: 6px 2px;
   color: var(--hint-color);
   transition: all 0.2s ease;
 }
 
 .nav-icon {
-  font-size: 20px;
+  font-size: 19px;
   margin-bottom: 2px;
 }
 
 .nav-label {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .nav-item.active {
@@ -2384,4 +2390,361 @@ input[type="time"] {
 .quiz-loading-view {
   padding: 40px 20px;
   text-align: center;
+}
+
+/* ==========================================================================
+   KURSLAR BO'LIMI & VIDEO PLEYER
+   ========================================================================== */
+.banner-courses {
+  background: linear-gradient(135deg, rgba(46, 166, 255, 0.18), rgba(157, 78, 221, 0.15));
+  border-color: rgba(46, 166, 255, 0.35);
+}
+
+.course-level-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 4px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: var(--radius-md);
+  margin-bottom: 14px;
+}
+
+.course-progress-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.course-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.course-progress-head strong {
+  color: var(--link-color);
+}
+
+.courses-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.course-lesson-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: transform 0.15s ease, border-color 0.2s ease;
+}
+
+.course-lesson-card.is-unlocked {
+  cursor: pointer;
+}
+
+.course-lesson-card.is-unlocked:active {
+  transform: scale(0.99);
+}
+
+.course-lesson-card.is-locked {
+  opacity: 0.62;
+}
+
+.course-lesson-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.course-order-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--card-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.course-lesson-card.is-completed .course-order-badge {
+  background: rgba(49, 181, 69, 0.16);
+  border-color: rgba(49, 181, 69, 0.4);
+  color: var(--accent-green);
+}
+
+.course-lesson-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.course-lesson-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.course-lesson-meta {
+  font-size: 11px;
+  color: var(--hint-color);
+  margin-top: 3px;
+}
+
+.course-lesson-meta.is-completed {
+  color: var(--accent-green);
+  font-weight: 600;
+}
+
+.course-lesson-meta.is-open {
+  color: var(--link-color);
+  font-weight: 600;
+}
+
+.course-action-btn {
+  border: none;
+  border-radius: 9px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.course-action-btn.btn-start {
+  background: var(--button-color);
+  color: #ffffff;
+}
+
+.course-action-btn.btn-rewatch {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--card-border);
+  color: var(--text-color);
+}
+
+.course-locked-pill {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--hint-color);
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+/* Video Player Modal */
+.course-player-sheet {
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.course-player-body {
+  padding: 14px 16px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.course-video-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000000;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+}
+
+.course-video-wrap video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  background: #000000;
+}
+
+.course-video-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.course-watch-tracker {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+}
+
+.course-watch-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--hint-color);
+  margin-bottom: 6px;
+}
+
+.course-watch-head strong {
+  color: var(--link-color);
+}
+
+.course-segment-strip {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--card-border);
+}
+
+.course-segment-cell {
+  flex: 1;
+  height: 100%;
+}
+
+.course-segment-cell.is-watched {
+  background: var(--accent-green);
+}
+
+.course-controls-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.course-time-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--hint-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.course-scrubber {
+  width: 100%;
+  accent-color: var(--button-color);
+  cursor: pointer;
+}
+
+.course-transport-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.course-ctrl-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--card-border);
+  color: var(--text-color);
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.course-play-btn {
+  background: var(--button-color);
+  border: none;
+  color: #ffffff;
+  padding: 9px 20px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.course-speed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
+.course-speed-pills {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.course-speed-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--card-border);
+  color: var(--hint-color);
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.course-speed-btn.active {
+  background: var(--button-color);
+  border-color: var(--button-color);
+  color: #ffffff;
+}
+
+.course-unlock-banner {
+  background: rgba(49, 181, 69, 0.14);
+  border: 1px solid rgba(49, 181, 69, 0.4);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-green);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.course-admin-hint {
+  font-size: 12px;
+  color: var(--hint-color);
+  margin-bottom: 12px;
+  line-height: 1.45;
+}
+
+.course-sync-result {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(49, 181, 69, 0.14);
+  border: 1px solid rgba(49, 181, 69, 0.35);
+  color: var(--accent-green);
+  font-size: 12px;
+  font-weight: 600;
 }

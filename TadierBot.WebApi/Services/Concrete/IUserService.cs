@@ -1,4 +1,5 @@
 using TadierBot.WebApi.DTOs.User;
+using TadierBot.WebApi.Models;
 using Telegram.Bot.Types;
 
 namespace TadierBot.WebApi.Services.Concrete;
@@ -15,5 +16,12 @@ public interface IUserService
     Task<UserStatsResponse> AddScoreAndStreakAsync(long telegramId, int earnedScore);
     Task<UserStatsResponse> SetPlacementTestResultAsync(long telegramId, string assignedLevel, int earnedScore);
     Task<LeaderboardResponse> GetLeaderboardAsync(long? currentTelegramId = null);
+
+    // Kurs video darslari bo'yicha foydalanuvchi progressi
+    Task<Dictionary<int, UserCourseProgress>> GetCourseProgressMapAsync(long telegramId, string level);
+    Task<(UserCourseProgress Progress, int ScoreEarned, UserStatsResponse? UserStats)> RecordCourseProgressAsync(
+        long telegramId,
+        int videoId,
+        IEnumerable<int>? watchedSegments);
 }
 

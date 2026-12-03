@@ -58,7 +58,7 @@ app.UseHttpsRedirection();
 
 app.UseCors(telegramMiniAppPolicy);
 
-app.UseStaticFiles();
+app.UseVideoStaticFiles();
 
 app.UseAuthorization();
 

@@ -199,5 +199,51 @@ public class UserRepository : IUserRepository
         }
         return users;
     }
+
+    public async Task<IEnumerable<UserCourseProgress>> GetUserCourseProgressByLevelAsync(long telegramId, string level)
+    {
+        using var connection = _connectionFactory.CreateConnection();
+        const string sql = """
+            SELECT p.Id, p.TelegramId, p.VideoId, p.WatchedBitmap, p.WatchedPercent, p.IsCompleted, p.RewardGiven, p.CompletedAt, p.UpdatedAt
+            FROM UserCourseProgress p
+            INNER JOIN CourseVideos v ON v.Id = p.VideoId
+            WHERE p.TelegramId = @TelegramId AND v.[Level] = @Level;
+        """;
+        return await connection.QueryAsync<UserCourseProgress>(sql, new { TelegramId = telegramId, Level = level });
+    }
+
+    public async Task<UserCourseProgress?> GetUserCourseVideoProgressAsync(long telegramId, int videoId)
+    {
+        using var connection = _connectionFactory.CreateConnection();
+        const string sql = """
+            SELECT Id, TelegramId, VideoId, WatchedBitmap, WatchedPercent, IsCompleted, RewardGiven, CompletedAt, UpdatedAt
+            FROM UserCourseProgress
+            WHERE TelegramId = @TelegramId AND VideoId = @VideoId;
+        """;
+        return await connection.QuerySingleOrDefaultAsync<UserCourseProgress>(sql, new { TelegramId = telegramId, VideoId = videoId });
+    }
+
+    public async Task<bool> UpsertUserCourseProgressAsync(UserCourseProgress progress)
+    {
+        using var connection = _connectionFactory.CreateConnection();
+        const string sql = """
+            MERGE INTO UserCourseProgress AS target
+            USING (SELECT @TelegramId AS TelegramId, @VideoId AS VideoId) AS source
+            ON (target.TelegramId = source.TelegramId AND target.VideoId = source.VideoId)
+            WHEN MATCHED THEN
+                UPDATE SET
+                    WatchedBitmap = @WatchedBitmap,
+                    WatchedPercent = @WatchedPercent,
+                    IsCompleted = @IsCompleted,
+                    RewardGiven = @RewardGiven,
+                    CompletedAt = @CompletedAt,
+                    UpdatedAt = SYSUTCDATETIME()
+            WHEN NOT MATCHED THEN
+                INSERT (TelegramId, VideoId, WatchedBitmap, WatchedPercent, IsCompleted, RewardGiven, CompletedAt, UpdatedAt)
+                VALUES (@TelegramId, @VideoId, @WatchedBitmap, @WatchedPercent, @IsCompleted, @RewardGiven, @CompletedAt, SYSUTCDATETIME());
+        """;
+        int affected = await connection.ExecuteAsync(sql, progress);
+        return affected > 0;
+    }
 }
 
