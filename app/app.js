@@ -29,6 +29,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  const SVG_PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="margin-left:2px;"><path d="M8 5.5v13l10.5-6.5L8 5.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+  const SVG_PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>';
+
   // Nemischa talaffuz qilish yordamchisi (Web Speech API)
   function speakGerman(text) {
     if ('speechSynthesis' in window && text) {
@@ -1031,9 +1034,6 @@ document.addEventListener('DOMContentLoaded', () => {
   let activeHorenFill = null;
   let activeHorenCurTime = null;
 
-  const HOREN_PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="margin-left:2px;"><path d="M8 5.5v13l10.5-6.5L8 5.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-  const HOREN_PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>';
-
   function stopHorenAudio() {
     if (activeHorenAudio) {
       activeHorenAudio.pause();
@@ -1041,7 +1041,7 @@ document.addEventListener('DOMContentLoaded', () => {
       activeHorenAudio = null;
     }
     if (activeHorenPlayBtn) {
-      activeHorenPlayBtn.innerHTML = HOREN_PLAY_ICON;
+      activeHorenPlayBtn.innerHTML = SVG_PLAY_ICON;
       activeHorenPlayBtn = null;
     }
     if (activeHorenFill) {
@@ -1133,7 +1133,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
 
           <div class="horen-item-player">
-            <button type="button" class="horen-play-btn" data-url="${audioUrl}" title="Ijro etish" aria-label="Ijro etish">${HOREN_PLAY_ICON}</button>
+            <button type="button" class="horen-play-btn" data-url="${audioUrl}" title="Ijro etish" aria-label="Ijro etish">${SVG_PLAY_ICON}</button>
             <div class="horen-progress-wrap">
               <div class="horen-time-row">
                 <span class="horen-cur-time">00:00</span>
@@ -1179,10 +1179,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (activeHorenAudio && activeHorenPlayBtn === playBtn) {
           if (!activeHorenAudio.paused) {
             activeHorenAudio.pause();
-            playBtn.innerHTML = HOREN_PLAY_ICON;
+            playBtn.innerHTML = SVG_PLAY_ICON;
           } else {
             activeHorenAudio.play();
-            playBtn.innerHTML = HOREN_PAUSE_ICON;
+            playBtn.innerHTML = SVG_PAUSE_ICON;
           }
           return;
         }
@@ -1195,7 +1195,7 @@ document.addEventListener('DOMContentLoaded', () => {
         activeHorenFill = fillEl;
         activeHorenCurTime = curTimeEl;
 
-        playBtn.innerHTML = HOREN_PAUSE_ICON;
+        playBtn.innerHTML = SVG_PAUSE_ICON;
 
         audio.addEventListener('timeupdate', () => {
           if (!isNaN(audio.duration) && audio.duration > 0) {
@@ -3217,7 +3217,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (courseCurTimeEl) courseCurTimeEl.textContent = '00:00';
     if (courseDurTimeEl) courseDurTimeEl.textContent = '00:00';
     if (courseScrubberEl) courseScrubberEl.value = '0';
-    if (btnCoursePlay) btnCoursePlay.textContent = '▶️ Play';
+    syncPlayButtonsUi(false);
     courseUnlockBannerEl?.classList.add('hidden');
     courseVideoLoadingEl?.classList.remove('hidden');
 
@@ -3287,8 +3287,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function syncPlayButtonsUi(isPlaying) {
-    if (btnCoursePlay) btnCoursePlay.textContent = isPlaying ? '⏸ Pause' : '▶️ Play';
-    if (btnFsPlay) btnFsPlay.textContent = isPlaying ? '⏸' : '▶️';
+    const iconHtml = isPlaying ? SVG_PAUSE_ICON : SVG_PLAY_ICON;
+    if (btnCoursePlay) btnCoursePlay.innerHTML = iconHtml;
+    if (btnFsPlay) btnFsPlay.innerHTML = iconHtml;
   }
 
   function syncTimeDisplays(curSeconds, durSeconds) {

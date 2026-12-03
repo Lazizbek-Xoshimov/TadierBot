@@ -2143,23 +2143,28 @@ input[type="time"] {
   border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
-.horen-play-btn {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  min-height: 40px;
+.horen-play-btn,
+.course-play-btn,
+.course-fs-play-btn {
   padding: 0;
   border-radius: 50%;
   background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   border: none;
   color: #ffffff;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.38);
   transition: transform 0.15s ease, filter 0.2s ease;
+}
+
+.horen-play-btn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
 }
 
 .horen-play-btn svg {
@@ -2168,7 +2173,9 @@ input[type="time"] {
   display: block;
 }
 
-.horen-play-btn:active {
+.horen-play-btn:active,
+.course-play-btn:active,
+.course-fs-play-btn:active {
   transform: scale(0.92);
   filter: brightness(0.92);
 }
@@ -2684,29 +2691,59 @@ input[type="time"] {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 14px;
 }
 
 .course-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid var(--card-border);
   color: var(--text-color);
-  padding: 8px 12px;
-  border-radius: 10px;
+  padding: 9px 14px;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
+  line-height: 1;
   cursor: pointer;
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+
+.course-ctrl-btn:active {
+  transform: scale(0.94);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.course-ctrl-btn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex-shrink: 0;
+}
+
+#btn-course-fullscreen {
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+
+#btn-course-fullscreen svg {
+  width: 15px;
+  height: 15px;
 }
 
 .course-play-btn {
-  background: var(--button-color);
-  border: none;
-  color: #ffffff;
-  padding: 9px 20px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
+  min-height: 46px;
+}
+
+.course-play-btn svg {
+  width: 19px;
+  height: 19px;
+  display: block;
 }
 
 .course-speed-row {
@@ -2868,49 +2905,86 @@ input[type="time"] {
 }
 
 .course-fs-btn {
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   color: #ffffff;
-  padding: 6px 11px;
-  border-radius: 9px;
+  padding: 7px 12px;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
+  line-height: 1;
   cursor: pointer;
   flex-shrink: 0;
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(8px);
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+
+.course-fs-btn:active {
+  transform: scale(0.94);
+  background: rgba(30, 41, 59, 0.85);
+}
+
+.course-fs-btn svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+  flex-shrink: 0;
 }
 
 .course-fs-center {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 18px;
+  gap: 20px;
 }
 
 .course-fs-circle-btn {
-  background: rgba(0, 0, 0, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 40px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   color: #ffffff;
-  padding: 10px 14px;
+  padding: 0 14px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
+  line-height: 1;
   cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+
+.course-fs-circle-btn:active {
+  transform: scale(0.94);
+  background: rgba(30, 41, 59, 0.88);
+}
+
+.course-fs-circle-btn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex-shrink: 0;
 }
 
 .course-fs-play-btn {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: rgba(46, 166, 255, 0.9);
-  border: none;
-  color: #ffffff;
-  font-size: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  width: 58px;
+  height: 58px;
+  min-width: 58px;
+  min-height: 58px;
+  box-shadow: 0 4px 18px rgba(37, 99, 235, 0.5);
+}
+
+.course-fs-play-btn svg {
+  width: 24px;
+  height: 24px;
+  display: block;
 }
 
 .course-fs-bottom {
