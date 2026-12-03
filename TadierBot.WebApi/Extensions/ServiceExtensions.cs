@@ -1,4 +1,3 @@
-using TadierBot.WebApi.BackgroundServices;
 using TadierBot.WebApi.Data;
 using TadierBot.WebApi.Repositories;
 using TadierBot.WebApi.Repositories.Concrete;
@@ -38,9 +37,6 @@ public static class ServiceExtensions
         services.AddScoped<IWordService, WordService>();
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<IQuizService, QuizService>();
-
-        // 4. Background Services (24/7 Telegram Polling)
-        services.AddHostedService<TelegramPollingService>();
 
         return services;
     }

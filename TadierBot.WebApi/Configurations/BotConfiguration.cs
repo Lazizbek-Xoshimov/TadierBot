@@ -8,4 +8,3 @@ public class BotConfiguration
     public string WebhookUrl { get; set; } = string.Empty;
     public string SecretToken { get; set; } = string.Empty;
 }
-
