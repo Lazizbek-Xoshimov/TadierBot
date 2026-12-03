@@ -628,21 +628,7 @@
 
         <!-- 4. Kurslar boshqaruvi (Video Courses CRUD & Sync) -->
         <div id="sec-courses" class="admin-section">
-          <div class="crud-form-card">
-            <div class="form-title">
-              <span>📁 Serverdagi videolarni sinxronlash</span>
-              <span class="badge-mini">wwwroot/videos</span>
-            </div>
-            <p class="course-admin-hint">
-              Serverdagi <code>wwwroot/videos/A1..B2/</code> papkalariga tashlangan <code>.mp4</code> yoki <code>index.m3u8</code> darslarni bazaga avtomatik kiritadi.
-            </p>
-            <button type="button" class="submit-btn btn-blue" id="btn-sync-courses">
-              🔄 Serverdagi videolarni sinxronlash
-            </button>
-            <div id="admin-course-sync-result" class="course-sync-result hidden"></div>
-          </div>
-
-          <div class="crud-form-card hidden" id="admin-course-edit-card" style="margin-top: 16px;">
+          <div class="crud-form-card hidden" id="admin-course-edit-card" style="margin-bottom: 16px;">
             <div class="form-title">
               <span>✏️ Video darsni tahrirlash</span>
               <button type="button" class="btn-cancel-edit" id="btn-cancel-edit-course">✕ Bekor qilish</button>
@@ -679,7 +665,7 @@
             </button>
           </div>
 
-          <div class="crud-list-card" style="margin-top: 16px;">
+          <div class="crud-list-card">
             <div class="admin-tabs" style="margin-bottom: 10px;">
               <button type="button" class="lesen-tab-btn active btn-admin-course-filter" data-level="ALL">Barchasi</button>
               <button type="button" class="lesen-tab-btn btn-admin-course-filter" data-level="A1">A1</button>
@@ -687,9 +673,12 @@
               <button type="button" class="lesen-tab-btn btn-admin-course-filter" data-level="B1">B1</button>
               <button type="button" class="lesen-tab-btn btn-admin-course-filter" data-level="B2">B2</button>
             </div>
-            <div class="list-header">
+            <div class="list-header" style="align-items: center;">
               <span>Mavjud video darslar</span>
-              <span class="hint-count" id="admin-courses-count">0 ta</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="hint-count" id="admin-courses-count">0 ta</span>
+                <button type="button" class="course-sync-icon-btn" id="btn-sync-courses" title="Serverdagi videolarni sinxronlash" aria-label="Serverdagi videolarni sinxronlash">🔄</button>
+              </div>
             </div>
             <div class="items-list" id="admin-courses-list">
               <div class="empty-state-text">Video darslar yuklanmoqda...</div>
@@ -1103,6 +1092,28 @@
               disablePictureInPicture
               oncontextmenu="return false;"></video>
             <div class="course-video-loading hidden" id="course-video-loading">⏳ Video yuklanmoqda...</div>
+
+            <!-- To'liq ekran (Fullscreen) Overlay Boshqaruvi -->
+            <div class="course-fs-overlay hidden" id="course-fs-overlay">
+              <div class="course-fs-top">
+                <button type="button" class="course-fs-btn" id="btn-fs-exit" title="Orqaga">⬅️ Orqaga</button>
+                <span class="course-fs-title" id="course-fs-title">Video dars</span>
+                <button type="button" class="course-fs-btn" id="btn-fs-rotate" title="Ekran yo'nalishini o'zgartirish">🔄</button>
+              </div>
+
+              <div class="course-fs-center">
+                <button type="button" class="course-fs-circle-btn" id="btn-fs-back10">⏪ 10s</button>
+                <button type="button" class="course-fs-play-btn" id="btn-fs-play">⏸</button>
+                <button type="button" class="course-fs-circle-btn" id="btn-fs-fwd10">10s ⏩</button>
+              </div>
+
+              <div class="course-fs-bottom">
+                <span class="course-fs-time" id="course-fs-cur-time">00:00</span>
+                <input type="range" id="course-fs-scrubber" class="course-fs-scrubber" min="0" max="1000" value="0">
+                <span class="course-fs-time" id="course-fs-dur-time">00:00</span>
+                <button type="button" class="course-fs-speed-btn" id="btn-fs-speed">1x</button>
+              </div>
+            </div>
           </div>
 
           <!-- Noyob ko'rish progressi (100 ta segment) -->

@@ -1031,6 +1031,9 @@ document.addEventListener('DOMContentLoaded', () => {
   let activeHorenFill = null;
   let activeHorenCurTime = null;
 
+  const HOREN_PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="margin-left:2px;"><path d="M8 5.5v13l10.5-6.5L8 5.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+  const HOREN_PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>';
+
   function stopHorenAudio() {
     if (activeHorenAudio) {
       activeHorenAudio.pause();
@@ -1038,7 +1041,7 @@ document.addEventListener('DOMContentLoaded', () => {
       activeHorenAudio = null;
     }
     if (activeHorenPlayBtn) {
-      activeHorenPlayBtn.innerHTML = '▶️';
+      activeHorenPlayBtn.innerHTML = HOREN_PLAY_ICON;
       activeHorenPlayBtn = null;
     }
     if (activeHorenFill) {
@@ -1130,7 +1133,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
 
           <div class="horen-item-player">
-            <button type="button" class="horen-play-btn" data-url="${audioUrl}" title="Ijro etish">▶️</button>
+            <button type="button" class="horen-play-btn" data-url="${audioUrl}" title="Ijro etish" aria-label="Ijro etish">${HOREN_PLAY_ICON}</button>
             <div class="horen-progress-wrap">
               <div class="horen-time-row">
                 <span class="horen-cur-time">00:00</span>
@@ -1176,10 +1179,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (activeHorenAudio && activeHorenPlayBtn === playBtn) {
           if (!activeHorenAudio.paused) {
             activeHorenAudio.pause();
-            playBtn.innerHTML = '▶️';
+            playBtn.innerHTML = HOREN_PLAY_ICON;
           } else {
             activeHorenAudio.play();
-            playBtn.innerHTML = '⏸️';
+            playBtn.innerHTML = HOREN_PAUSE_ICON;
           }
           return;
         }
@@ -1192,7 +1195,7 @@ document.addEventListener('DOMContentLoaded', () => {
         activeHorenFill = fillEl;
         activeHorenCurTime = curTimeEl;
 
-        playBtn.innerHTML = '⏸️';
+        playBtn.innerHTML = HOREN_PAUSE_ICON;
 
         audio.addEventListener('timeupdate', () => {
           if (!isNaN(audio.duration) && audio.duration > 0) {
@@ -3248,6 +3251,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function closeCoursePlayer() {
     triggerHaptic('light');
+    exitCourseFullscreen();
     courseVideoEl?.pause();
     await flushCourseProgress(true);
     destroyCoursePlayerMedia();
@@ -3259,13 +3263,174 @@ document.addEventListener('DOMContentLoaded', () => {
   btnCloseCoursePlayer?.addEventListener('click', closeCoursePlayer);
   coursePlayerBackdrop?.addEventListener('click', closeCoursePlayer);
 
+  // Fullscreen & Overlay elementlari
+  const courseFsOverlay = document.getElementById('course-fs-overlay');
+  const courseFsTitleEl = document.getElementById('course-fs-title');
+  const btnFsExit = document.getElementById('btn-fs-exit');
+  const btnFsRotate = document.getElementById('btn-fs-rotate');
+  const btnFsBack10 = document.getElementById('btn-fs-back10');
+  const btnFsPlay = document.getElementById('btn-fs-play');
+  const btnFsFwd10 = document.getElementById('btn-fs-fwd10');
+  const courseFsCurTimeEl = document.getElementById('course-fs-cur-time');
+  const courseFsDurTimeEl = document.getElementById('course-fs-dur-time');
+  const courseFsScrubberEl = document.getElementById('course-fs-scrubber');
+  const btnFsSpeed = document.getElementById('btn-fs-speed');
+
+  const courseSpeedList = [0.75, 1, 1.25, 1.5, 2];
+  let isCourseFullscreen = false;
+  let isCourseRotated = false;
+  let courseFsHideTimer = null;
+
+  function isMobileClient() {
+    const p = tg?.platform;
+    return p === 'android' || p === 'ios' || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  }
+
+  function syncPlayButtonsUi(isPlaying) {
+    if (btnCoursePlay) btnCoursePlay.textContent = isPlaying ? '⏸ Pause' : '▶️ Play';
+    if (btnFsPlay) btnFsPlay.textContent = isPlaying ? '⏸' : '▶️';
+  }
+
+  function syncTimeDisplays(curSeconds, durSeconds) {
+    const curText = formatQuizTime(curSeconds);
+    if (courseCurTimeEl) courseCurTimeEl.textContent = curText;
+    if (courseFsCurTimeEl) courseFsCurTimeEl.textContent = curText;
+
+    if (durSeconds > 0 && !isNaN(durSeconds)) {
+      const ratioVal = String(Math.round((curSeconds / durSeconds) * 1000));
+      if (courseScrubberEl) courseScrubberEl.value = ratioVal;
+      if (courseFsScrubberEl) courseFsScrubberEl.value = ratioVal;
+    }
+  }
+
+  function setCourseSpeed(spd) {
+    coursePlaybackRate = spd;
+    courseSpeedBtns.forEach(b => b.classList.toggle('active', parseFloat(b.getAttribute('data-speed') || '1') === spd));
+    if (btnFsSpeed) btnFsSpeed.textContent = `${spd}x`;
+    if (courseVideoEl) courseVideoEl.playbackRate = spd;
+  }
+
+  function clearCourseFsHideTimer() {
+    if (courseFsHideTimer) {
+      clearTimeout(courseFsHideTimer);
+      courseFsHideTimer = null;
+    }
+  }
+
+  function scheduleCourseFsAutoHide() {
+    clearCourseFsHideTimer();
+    if (!isCourseFullscreen || !courseVideoEl || courseVideoEl.paused) return;
+    courseFsHideTimer = setTimeout(() => {
+      if (isCourseFullscreen && courseVideoEl && !courseVideoEl.paused) {
+        courseVideoWrap?.classList.remove('controls-visible');
+      }
+    }, 3000);
+  }
+
+  function showCourseFsControls(autoHide = true) {
+    if (!isCourseFullscreen) return;
+    courseVideoWrap?.classList.add('controls-visible');
+    if (autoHide) {
+      scheduleCourseFsAutoHide();
+    } else {
+      clearCourseFsHideTimer();
+    }
+  }
+
+  function toggleCourseFsControls() {
+    if (!isCourseFullscreen || !courseVideoWrap) return;
+    if (courseVideoWrap.classList.contains('controls-visible')) {
+      clearCourseFsHideTimer();
+      courseVideoWrap.classList.remove('controls-visible');
+    } else {
+      showCourseFsControls(true);
+    }
+  }
+
+  function enterCourseFullscreen() {
+    if (!courseVideoEl || !courseVideoWrap || isCourseFullscreen) return;
+    isCourseFullscreen = true;
+    isCourseRotated = isMobileClient() && window.innerHeight > window.innerWidth;
+
+    coursePlayerModal?.classList.add('is-course-fullscreen');
+    courseVideoWrap.classList.add('is-fullscreen');
+    courseVideoWrap.classList.toggle('is-rotated', isCourseRotated);
+    courseFsOverlay?.classList.remove('hidden');
+
+    if (courseFsTitleEl && activeCourseVideo) {
+      courseFsTitleEl.textContent = `${activeCourseVideo.orderIndex}. ${activeCourseVideo.title}`;
+    }
+    if (courseFsDurTimeEl && !isNaN(courseVideoEl.duration)) {
+      courseFsDurTimeEl.textContent = formatQuizTime(courseVideoEl.duration);
+    }
+    syncPlayButtonsUi(!courseVideoEl.paused);
+    syncTimeDisplays(courseVideoEl.currentTime || 0, courseVideoEl.duration || 0);
+    setCourseSpeed(coursePlaybackRate);
+    showCourseFsControls(true);
+
+    try {
+      if (tg?.isVersionAtLeast?.('8.0') && tg?.requestFullscreen) {
+        tg.requestFullscreen();
+      } else {
+        tg?.expand?.();
+      }
+      tg?.BackButton?.show?.();
+    } catch (e) {}
+
+    if (!isMobileClient() && courseVideoWrap.requestFullscreen) {
+      courseVideoWrap.requestFullscreen().catch(() => {});
+    }
+  }
+
+  function exitCourseFullscreen() {
+    if (!isCourseFullscreen) return;
+    isCourseFullscreen = false;
+    isCourseRotated = false;
+    clearCourseFsHideTimer();
+
+    coursePlayerModal?.classList.remove('is-course-fullscreen');
+    courseVideoWrap?.classList.remove('is-fullscreen', 'is-rotated', 'controls-visible');
+    courseFsOverlay?.classList.add('hidden');
+
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    try {
+      if (tg?.isFullscreen && tg?.exitFullscreen) {
+        tg.exitFullscreen();
+      }
+      tg?.BackButton?.hide?.();
+    } catch (e) {}
+  }
+
+  tg?.BackButton?.onClick?.(() => {
+    if (isCourseFullscreen) {
+      exitCourseFullscreen();
+    }
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && isCourseFullscreen && !isMobileClient()) {
+      exitCourseFullscreen();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (isCourseFullscreen && isMobileClient() && window.innerWidth > window.innerHeight && isCourseRotated) {
+      isCourseRotated = false;
+      courseVideoWrap?.classList.remove('is-rotated');
+    }
+  });
+
   // Pleyer hodisalari
   courseVideoEl?.addEventListener('loadedmetadata', () => {
     courseVideoLoadingEl?.classList.add('hidden');
     courseVideoEl.currentTime = 0;
     courseVideoEl.playbackRate = coursePlaybackRate;
-    if (courseDurTimeEl && !isNaN(courseVideoEl.duration)) {
-      courseDurTimeEl.textContent = formatQuizTime(courseVideoEl.duration);
+    if (!isNaN(courseVideoEl.duration)) {
+      const durText = formatQuizTime(courseVideoEl.duration);
+      if (courseDurTimeEl) courseDurTimeEl.textContent = durText;
+      if (courseFsDurTimeEl) courseFsDurTimeEl.textContent = durText;
     }
   });
 
@@ -3280,16 +3445,19 @@ document.addEventListener('DOMContentLoaded', () => {
   courseVideoEl?.addEventListener('play', () => {
     courseVideoEl.playbackRate = coursePlaybackRate;
     lastCoursePlayTime = courseVideoEl.currentTime || 0;
-    if (btnCoursePlay) btnCoursePlay.textContent = '⏸ Pause';
+    syncPlayButtonsUi(true);
+    scheduleCourseFsAutoHide();
   });
 
   courseVideoEl?.addEventListener('pause', () => {
-    if (btnCoursePlay) btnCoursePlay.textContent = '▶️ Play';
+    syncPlayButtonsUi(false);
+    showCourseFsControls(false);
     flushCourseProgress(true);
   });
 
   courseVideoEl?.addEventListener('ended', () => {
-    if (btnCoursePlay) btnCoursePlay.textContent = '▶️ Play';
+    syncPlayButtonsUi(false);
+    showCourseFsControls(false);
     flushCourseProgress(true);
   });
 
@@ -3300,8 +3468,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const dur = courseVideoEl.duration;
 
     if (!isScrubbingCourse) {
-      if (courseCurTimeEl) courseCurTimeEl.textContent = formatQuizTime(cur);
-      if (courseScrubberEl) courseScrubberEl.value = String(Math.round((cur / dur) * 1000));
+      syncTimeDisplays(cur, dur);
     }
 
     if (!courseVideoEl.paused && !courseVideoEl.seeking && !courseVideoEl.ended) {
@@ -3339,7 +3506,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  btnCoursePlay?.addEventListener('click', () => {
+  function toggleCoursePlay() {
     if (!courseVideoEl) return;
     triggerHaptic('light');
     if (courseVideoEl.paused) {
@@ -3347,15 +3514,16 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       courseVideoEl.pause();
     }
-  });
+  }
+
+  btnCoursePlay?.addEventListener('click', toggleCoursePlay);
 
   function seekCourseBy(deltaSeconds) {
     if (!courseVideoEl || isNaN(courseVideoEl.duration) || courseVideoEl.duration <= 0) return;
     const nextTime = Math.min(courseVideoEl.duration, Math.max(0, courseVideoEl.currentTime + deltaSeconds));
     courseVideoEl.currentTime = nextTime;
     lastCoursePlayTime = nextTime;
-    if (courseCurTimeEl) courseCurTimeEl.textContent = formatQuizTime(nextTime);
-    if (courseScrubberEl) courseScrubberEl.value = String(Math.round((nextTime / courseVideoEl.duration) * 1000));
+    syncTimeDisplays(nextTime, courseVideoEl.duration);
   }
 
   btnCourseBack10?.addEventListener('click', () => {
@@ -3368,43 +3536,97 @@ document.addEventListener('DOMContentLoaded', () => {
     seekCourseBy(10);
   });
 
-  courseScrubberEl?.addEventListener('input', () => {
-    if (!courseVideoEl || isNaN(courseVideoEl.duration) || courseVideoEl.duration <= 0) return;
-    isScrubbingCourse = true;
-    const targetTime = (Number(courseScrubberEl.value) / 1000) * courseVideoEl.duration;
-    if (courseCurTimeEl) courseCurTimeEl.textContent = formatQuizTime(targetTime);
-  });
+  function bindScrubberEvents(scrubberEl) {
+    scrubberEl?.addEventListener('input', () => {
+      if (!courseVideoEl || isNaN(courseVideoEl.duration) || courseVideoEl.duration <= 0) return;
+      isScrubbingCourse = true;
+      clearCourseFsHideTimer();
+      const targetTime = (Number(scrubberEl.value) / 1000) * courseVideoEl.duration;
+      syncTimeDisplays(targetTime, courseVideoEl.duration);
+    });
 
-  courseScrubberEl?.addEventListener('change', () => {
-    if (!courseVideoEl || isNaN(courseVideoEl.duration) || courseVideoEl.duration <= 0) {
+    scrubberEl?.addEventListener('change', () => {
+      if (!courseVideoEl || isNaN(courseVideoEl.duration) || courseVideoEl.duration <= 0) {
+        isScrubbingCourse = false;
+        return;
+      }
+      const targetTime = (Number(scrubberEl.value) / 1000) * courseVideoEl.duration;
+      courseVideoEl.currentTime = targetTime;
+      lastCoursePlayTime = targetTime;
       isScrubbingCourse = false;
-      return;
-    }
-    const targetTime = (Number(courseScrubberEl.value) / 1000) * courseVideoEl.duration;
-    courseVideoEl.currentTime = targetTime;
-    lastCoursePlayTime = targetTime;
-    isScrubbingCourse = false;
-  });
+      scheduleCourseFsAutoHide();
+    });
+  }
+
+  bindScrubberEvents(courseScrubberEl);
+  bindScrubberEvents(courseFsScrubberEl);
 
   courseSpeedBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       const spd = parseFloat(btn.getAttribute('data-speed') || '1');
-      coursePlaybackRate = spd;
-      courseSpeedBtns.forEach(b => b.classList.toggle('active', b === btn));
-      if (courseVideoEl) courseVideoEl.playbackRate = spd;
+      setCourseSpeed(spd);
       triggerHaptic('light');
     });
   });
 
   btnCourseFullscreen?.addEventListener('click', () => {
-    if (!courseVideoEl) return;
-    if (courseVideoEl.webkitEnterFullscreen) {
-      courseVideoEl.webkitEnterFullscreen();
-    } else if (courseVideoWrap?.requestFullscreen) {
-      courseVideoWrap.requestFullscreen().catch(() => {});
-    } else if (courseVideoEl.requestFullscreen) {
-      courseVideoEl.requestFullscreen().catch(() => {});
+    triggerHaptic('light');
+    if (isCourseFullscreen) {
+      exitCourseFullscreen();
+    } else {
+      enterCourseFullscreen();
     }
+  });
+
+  // Fullscreen ekran ustiga bosish: tugmalarni ko'rsatish / yashirish
+  courseVideoWrap?.addEventListener('click', (e) => {
+    if (!isCourseFullscreen) return;
+    if (e.target.closest('#course-fs-overlay button, #course-fs-overlay input')) {
+      scheduleCourseFsAutoHide();
+      return;
+    }
+    toggleCourseFsControls();
+  });
+
+  btnFsExit?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerHaptic('light');
+    exitCourseFullscreen();
+  });
+
+  btnFsRotate?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerHaptic('light');
+    isCourseRotated = !isCourseRotated;
+    courseVideoWrap?.classList.toggle('is-rotated', isCourseRotated);
+    scheduleCourseFsAutoHide();
+  });
+
+  btnFsPlay?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleCoursePlay();
+  });
+
+  btnFsBack10?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerHaptic('light');
+    seekCourseBy(-10);
+    scheduleCourseFsAutoHide();
+  });
+
+  btnFsFwd10?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerHaptic('light');
+    seekCourseBy(10);
+    scheduleCourseFsAutoHide();
+  });
+
+  btnFsSpeed?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerHaptic('light');
+    const nextIdx = (courseSpeedList.indexOf(coursePlaybackRate) + 1) % courseSpeedList.length;
+    setCourseSpeed(courseSpeedList[nextIdx]);
+    scheduleCourseFsAutoHide();
   });
 
   let pendingFlushAfterSync = false;
@@ -3509,7 +3731,6 @@ document.addEventListener('DOMContentLoaded', () => {
   let editingCourseId = null;
 
   const btnSyncCourses = document.getElementById('btn-sync-courses');
-  const adminCourseSyncResultEl = document.getElementById('admin-course-sync-result');
   const adminCourseEditCard = document.getElementById('admin-course-edit-card');
   const btnCancelEditCourse = document.getElementById('btn-cancel-edit-course');
   const btnSaveCourse = document.getElementById('btn-save-course');
@@ -3651,7 +3872,7 @@ document.addEventListener('DOMContentLoaded', () => {
   btnSyncCourses?.addEventListener('click', async () => {
     const origText = btnSyncCourses.innerHTML;
     btnSyncCourses.disabled = true;
-    btnSyncCourses.innerHTML = '⏳ Sinxronlanmoqda...';
+    btnSyncCourses.innerHTML = '⏳';
 
     const headers = {};
     if (tg?.initData) headers['X-Telegram-Init-Data'] = tg.initData;
@@ -3660,10 +3881,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await fetch('/api/courses/sync', { method: 'POST', headers });
       if (res.ok) {
         const data = await res.json();
-        if (adminCourseSyncResultEl) {
-          adminCourseSyncResultEl.textContent = `✅ Sinxronlandi: +${data.addedCount} yangi, ${data.reactivatedCount} qayta faollashdi, ${data.deactivatedCount} nofaol, jami faol: ${data.totalActiveCount} ta.`;
-          adminCourseSyncResultEl.classList.remove('hidden');
-        }
+        notify(`✅ Sinxronlandi: +${data.addedCount} yangi, ${data.reactivatedCount} qayta faollashdi, ${data.deactivatedCount} nofaol, jami faol: ${data.totalActiveCount} ta.`);
         triggerHaptic('success');
         loadAdminCourses();
       } else {
