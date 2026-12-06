@@ -54,6 +54,16 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/'/g, '&#39;');
   }
 
+  function syncTelegramTheme() {
+    const tgScheme = tg?.colorScheme;
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const isDark = tgScheme ? tgScheme === 'dark' : prefersDark;
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  }
+  syncTelegramTheme();
+  tg?.onEvent?.('themeChanged', syncTelegramTheme);
+  window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', syncTelegramTheme);
+
   if (tg) {
     tg.ready();
     tg.expand();
@@ -61,19 +71,23 @@ document.addEventListener('DOMContentLoaded', () => {
     // Foydalanuvchi ma'lumotlarini o'qish (Telegram profil)
     const user = tg.initDataUnsafe?.user;
     if (user) {
+      const firstName = user.first_name || user.username || 'Foydalanuvchi';
       const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username || 'Foydalanuvchi';
-      
-      document.getElementById('user-name').textContent = displayName;
-      document.getElementById('prof-name').textContent = displayName;
+
+      const greetingEl = document.getElementById('user-name');
+      if (greetingEl) greetingEl.textContent = `Xayrli kun, ${firstName}!`;
+      const profNameEl = document.getElementById('prof-name');
+      if (profNameEl) profNameEl.textContent = displayName;
       const myRankName = document.getElementById('rank-my-name');
-      if (myRankName) myRankName.textContent = `Siz (${user.first_name || displayName})`;
+      if (myRankName) myRankName.textContent = `Siz (${firstName})`;
 
       if (user.photo_url) {
-        document.getElementById('user-avatar').innerHTML = `<img src="${user.photo_url}" alt="${displayName}">`;
-        document.getElementById('prof-avatar').innerHTML = `<img src="${user.photo_url}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" alt="${displayName}">`;
+        const profAvatarEl = document.getElementById('prof-avatar');
+        if (profAvatarEl) profAvatarEl.innerHTML = `<img src="${user.photo_url}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" alt="${escapeHtml(displayName)}">`;
       } else {
-        const initial = (user.first_name || 'U')[0].toUpperCase();
-        document.getElementById('avatar-fallback').textContent = initial;
+        const initial = firstName[0].toUpperCase();
+        const profAvatarEl = document.getElementById('prof-avatar');
+        if (profAvatarEl) profAvatarEl.textContent = initial;
       }
     }
   }
@@ -107,9 +121,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
           // 1-rasm: Headerdagi Streak, Ball, Daraja vidjetlari
           if (data.stats) {
-            if (streakEl) streakEl.textContent = `${data.stats.streakDays} kun`;
+            const days = data.stats.streakDays ?? 0;
+            if (streakEl) streakEl.textContent = `${days}-kunlik seriya`;
             if (scoreEl) scoreEl.textContent = data.stats.score;
             if (levelEl) levelEl.textContent = data.stats.level || 'A1';
+            const greetingEl = document.getElementById('user-name');
+            if (greetingEl && data.fullName && greetingEl.textContent === 'Xayrli kun!') {
+              const firstPart = data.fullName.trim().split(' ')[0];
+              if (firstPart) greetingEl.textContent = `Xayrli kun, ${firstPart}!`;
+            }
 
             // Kabinet ko'rsatkichlari (1-rasm)
             const profStatRank = document.getElementById('prof-stat-rank');
@@ -206,11 +226,64 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ==========================================
-  // 4. So'z Trenajyori (Flesh-kartochkalar — Sof Ta'limiy Rejim)
+  // Umumiy daraja kartalari yordamchisi (Trenajyor, Lesen, Hören)
+  // ==========================================
+  async function ensureCourseLevelsLoaded() {
+    if (Array.isArray(courseLevelsList) && courseLevelsList.length > 0) return courseLevelsList;
+    return (await fetchCourseLevelsFromApi()) || [];
+  }
+
+  function renderModuleLevelCards({ containerEl, actionLabel, getFooterText, topShortcutHtml = '', onSelect }) {
+    if (!containerEl) return;
+    if (!Array.isArray(courseLevelsList) || courseLevelsList.length === 0) {
+      containerEl.innerHTML = '<div class="empty-state-text">Hozircha faol darajalar mavjud emas.</div>';
+      return;
+    }
+
+    const cardsHtml = courseLevelsList.map(item => {
+      const lvl = item.level || 'A1';
+      const coverClass = `level-${lvl.toLowerCase()}`;
+      const footerText = getFooterText ? getFooterText(item) : '';
+      return `
+        <div class="course-level-big-card" data-level="${escapeHtml(lvl)}">
+          <div class="course-level-banner ${escapeHtml(coverClass)}">
+            <span class="course-cover-letter">${escapeHtml(lvl)}</span>
+            <span class="course-cover-sub">NEMIS TILI</span>
+          </div>
+          <div class="course-level-card-body">
+            <div class="course-level-card-top">
+              <span class="course-detail-pill">Nemis tili · ${escapeHtml(lvl)}</span>
+            </div>
+            <h4 class="course-level-card-title">${escapeHtml(item.title || lvl)}</h4>
+            ${item.description ? `<p class="course-level-card-desc">${escapeHtml(item.description)}</p>` : ''}
+            <div class="course-level-card-footer">
+              <span>${escapeHtml(footerText)}</span>
+              <span class="course-level-open-link">${escapeHtml(actionLabel)} ➔</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    containerEl.innerHTML = topShortcutHtml + cardsHtml;
+    containerEl.querySelectorAll('.course-level-big-card, [data-select-level]').forEach(el => {
+      el.addEventListener('click', () => {
+        triggerHaptic('light');
+        const lvl = el.getAttribute('data-level') || el.getAttribute('data-select-level') || 'A1';
+        onSelect(lvl);
+      });
+    });
+  }
+
+  // ==========================================
+  // 4. So'z Trenajyori (Flesh-kartochkalar — 2 bosqichli darajalar ko'rinishi)
   // ==========================================
   const trainerModal = document.getElementById('trainer-modal');
+  const trainerLevelsView = document.getElementById('trainer-levels-view');
+  const trainerLevelsList = document.getElementById('trainer-levels-list');
+  const trainerSessionView = document.getElementById('trainer-session-view');
+  const trainerActiveLevelBadge = document.getElementById('trainer-active-level-badge');
   const flashcard = document.getElementById('flashcard');
-  const levelPills = document.querySelectorAll('.level-pill');
   const btnTrainerPrev = document.getElementById('btn-trainer-prev');
   const btnTrainerNext = document.getElementById('btn-trainer-next');
 
@@ -219,31 +292,49 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentTrainerLevel = 'A1';
   let currentTrainerUnit = null;
 
-  // Trenajyor modali ochish
   document.getElementById('card-open-cards')?.addEventListener('click', () => {
     triggerHaptic('medium');
-    openTrainer(currentTrainerLevel, currentTrainerUnit);
+    openTrainerLevels();
   });
 
   document.getElementById('btn-close-trainer')?.addEventListener('click', closeTrainer);
   document.getElementById('trainer-backdrop')?.addEventListener('click', closeTrainer);
+  document.getElementById('btn-trainer-back')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    showTrainerLevelsView();
+  });
 
-  function openTrainer(level = 'A1', unit = null) {
+  function showTrainerLevelsView() {
+    trainerSessionView?.classList.add('hidden');
+    trainerLevelsView?.classList.remove('hidden');
+  }
+
+  async function openTrainerLevels() {
+    trainerModal?.classList.remove('hidden');
+    showTrainerLevelsView();
+    if (trainerLevelsList && courseLevelsList.length === 0) {
+      trainerLevelsList.innerHTML = '<div class="empty-state-text">⏳ Darajalar yuklanmoqda...</div>';
+    }
+    await ensureCourseLevelsLoaded();
+    renderModuleLevelCards({
+      containerEl: trainerLevelsList,
+      actionLabel: 'Kartochkalarni ochish',
+      getFooterText: () => 'So‘zlar va unitlar',
+      onSelect: (lvl) => startTrainerLevel(lvl, null)
+    });
+  }
+
+  function startTrainerLevel(level = 'A1', unit = null) {
     currentTrainerLevel = level;
     currentTrainerUnit = unit;
-    currentCardIndex = 0;
-    isCardFlipped = false;
-    currentScore = 0;
+    trainerIndex = 0;
 
-    trainerModal?.classList.remove('hidden');
+    trainerLevelsView?.classList.add('hidden');
+    trainerSessionView?.classList.remove('hidden');
+    if (trainerActiveLevelBadge) trainerActiveLevelBadge.textContent = `Nemis tili · ${level}`;
     document.getElementById('trainer-finished')?.classList.add('hidden');
     document.getElementById('flashcard-container')?.classList.remove('hidden');
     document.getElementById('trainer-actions')?.classList.remove('hidden');
-
-    // Level tugmalarini faollashtirish
-    levelPills.forEach(pill => {
-      pill.classList.toggle('active', pill.getAttribute('data-level') === level);
-    });
 
     loadUnitsAndSession(level, unit);
   }
@@ -295,15 +386,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function closeTrainer() {
     trainerModal?.classList.add('hidden');
   }
-
-  // Darajalar o'rtasida o'tish (A1, A2, B1, B2)
-  levelPills.forEach(pill => {
-    pill.addEventListener('click', () => {
-      triggerHaptic('light');
-      const lvl = pill.getAttribute('data-level');
-      openTrainer(lvl, null);
-    });
-  });
 
   // Backenddan daraja va unit bo'yicha kartochkalarni olish
   async function loadTrainerSession(level, unit = null) {
@@ -456,7 +538,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btn-trainer-restart')?.addEventListener('click', () => {
     triggerHaptic('medium');
-    openTrainer(currentTrainerLevel, currentTrainerUnit);
+    startTrainerLevel(currentTrainerLevel, currentTrainerUnit);
   });
 
   // ==========================================
@@ -777,11 +859,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (targetTabId === 'tab-leaderboard') loadLeaderboard();
     if (targetTabId === 'tab-cabinet') loadUserProfile();
     if (targetTabId === 'tab-admin') {
-      const activeAdminTab = document.querySelector('.admin-subnav .admin-tab-btn.active');
-      const targetSec = activeAdminTab ? activeAdminTab.getAttribute('data-admin-sec') : 'sec-words';
-      selectAdminSection(targetSec);
+      if (typeof showAdminHub === 'function') showAdminHub();
     }
   }
+
+  document.getElementById('btn-home-events-bell')?.addEventListener('click', () => {
+    switchTab('tab-events');
+  });
 
   navItems.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -888,21 +972,44 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ==========================================
-  // Lesen (O'qish) kutubxonasi modali
+  // Lesen (O'qish) kutubxonasi modali (2 bosqichli daraja kartalari)
   // ==========================================
   const lesenLibraryModal = document.getElementById('lesen-library-modal');
   const btnCloseLesenModal = document.getElementById('btn-close-lesen-modal');
   const lesenLibraryBackdrop = document.getElementById('lesen-library-backdrop');
+  const lesenLevelsView = document.getElementById('lesen-levels-view');
+  const lesenLevelsList = document.getElementById('lesen-levels-list');
+  const lesenDetailView = document.getElementById('lesen-detail-view');
+  const btnLesenBack = document.getElementById('btn-lesen-back');
+  const lesenActiveLevelBadge = document.getElementById('lesen-active-level-badge');
   const lesenListContainer = document.getElementById('lesen-list-container');
   const inpSearchLesen = document.getElementById('inp-search-lesen');
-  const btnLesenFilters = document.querySelectorAll('.btn-lesen-filter');
 
   let allLesenPassages = [];
   let currentLesenLevel = 'ALL';
 
+  function showLesenLevelsView() {
+    lesenDetailView?.classList.add('hidden');
+    lesenLevelsView?.classList.remove('hidden');
+  }
+
+  function openLesenLevelDetail(level) {
+    currentLesenLevel = level || 'ALL';
+    if (lesenActiveLevelBadge) {
+      lesenActiveLevelBadge.textContent = currentLesenLevel === 'ALL'
+        ? 'Barcha darajalar'
+        : `Nemis tili · ${currentLesenLevel}`;
+    }
+    if (inpSearchLesen) inpSearchLesen.value = '';
+    lesenLevelsView?.classList.add('hidden');
+    lesenDetailView?.classList.remove('hidden');
+    renderLesenList();
+  }
+
   function openLesenModal() {
     triggerHaptic('medium');
     lesenLibraryModal?.classList.remove('hidden');
+    showLesenLevelsView();
     loadLesenList();
   }
 
@@ -915,15 +1022,9 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('card-open-books')?.addEventListener('click', openLesenModal);
   btnCloseLesenModal?.addEventListener('click', closeLesenModal);
   lesenLibraryBackdrop?.addEventListener('click', closeLesenModal);
-
-  btnLesenFilters.forEach(btn => {
-    btn.addEventListener('click', () => {
-      triggerHaptic('light');
-      btnLesenFilters.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentLesenLevel = btn.getAttribute('data-level') || 'ALL';
-      renderLesenList();
-    });
+  btnLesenBack?.addEventListener('click', () => {
+    triggerHaptic('light');
+    showLesenLevelsView();
   });
 
   inpSearchLesen?.addEventListener('input', () => {
@@ -931,20 +1032,38 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   async function loadLesenList() {
-    if (!lesenListContainer) return;
-    lesenListContainer.innerHTML = '<div style="text-align: center; color: var(--hint-color); padding: 25px;">⏳ Matnlar yuklanmoqda...</div>';
+    if (lesenLevelsList && allLesenPassages.length === 0) {
+      lesenLevelsList.innerHTML = '<div class="empty-state-text">⏳ Matnlar yuklanmoqda...</div>';
+    }
 
     try {
-      const res = await fetch('/api/quiz/passages?type=Reading');
+      const [res] = await Promise.all([
+        fetch('/api/quiz/passages?type=Reading'),
+        ensureCourseLevelsLoaded()
+      ]);
       if (res.ok) {
         allLesenPassages = await res.json();
+        renderModuleLevelCards({
+          containerEl: lesenLevelsList,
+          actionLabel: 'Matnlarni ochish',
+          topShortcutHtml: allLesenPassages.length > 0
+            ? `<button type="button" class="module-all-shortcut-btn" data-select-level="ALL"><span>📚 Barcha matnlar (${allLesenPassages.length} ta)</span><span>➔</span></button>`
+            : '',
+          getFooterText: (item) => {
+            const cnt = allLesenPassages.filter(p => p.level && p.level.toUpperCase() === item.level.toUpperCase()).length;
+            return cnt > 0 ? `${cnt} ta matn` : "Hozircha matn yo'q";
+          },
+          onSelect: (lvl) => openLesenLevelDetail(lvl)
+        });
         renderLesenList();
-      } else {
-        lesenListContainer.innerHTML = '<div style="text-align: center; color: var(--hint-color); padding: 25px;">Matnlarni yuklab bo‘lmadi.</div>';
+      } else if (lesenLevelsList) {
+        lesenLevelsList.innerHTML = '<div class="empty-state-text">Matnlarni yuklab bo‘lmadi.</div>';
       }
     } catch (err) {
       console.error('Lesen yuklashda xatolik:', err);
-      lesenListContainer.innerHTML = '<div style="text-align: center; color: var(--hint-color); padding: 25px;">Server bilan bog‘lanishda xatolik yuz berdi.</div>';
+      if (lesenLevelsList) {
+        lesenLevelsList.innerHTML = '<div class="empty-state-text">Server bilan bog‘lanishda xatolik yuz berdi.</div>';
+      }
     }
   }
 
@@ -1006,20 +1125,20 @@ document.addEventListener('DOMContentLoaded', () => {
     lesenListContainer.innerHTML = filtered.map(item => {
       const snippet = item.content ? escapeHtml(item.content.substring(0, 110)) + (item.content.length > 110 ? '...' : '') : '';
       return `
-        <div class="mini-resource-item" style="display:flex; flex-direction:column; gap:8px; padding:12px 14px; background:var(--card-bg, #1a2234); border-radius:10px; border:1px solid var(--border-color, #2a3447);">
+        <div class="lesen-passage-card">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
             <div style="display:flex; gap:10px; align-items:center;">
               <span style="font-size:22px;">📄</span>
               <div>
-                <div style="font-weight:600; font-size:14px; color:var(--text-color, #fff); line-height:1.3;">${escapeHtml(item.title)}</div>
+                <div class="lesen-passage-title">${escapeHtml(item.title)}</div>
                 <span class="badge-mini" style="font-size:10px; margin-top:3px; display:inline-block;">${escapeHtml(item.level)} Daraja</span>
               </div>
             </div>
           </div>
-          ${snippet ? `<div style="font-size:12px; color:var(--hint-color, #8892b0); line-height:1.4;">${snippet}</div>` : ''}
-          <div style="display:flex; gap:8px; margin-top:4px;">
-            <button type="button" class="res-btn btn-read-item" data-id="${item.id}" style="flex:1; padding:7px 10px; font-size:12px; background:var(--card-bg, #1e2638); border:1px solid var(--border-color, #3a4760); color:var(--text-color, #fff); border-radius:6px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px;">👁️ O'qish</button>
-            <button type="button" class="res-btn btn-send-bot-item" data-id="${item.id}" style="flex:1; text-align:center; padding:7px 10px; font-size:12px; background:var(--accent-color, #3b82f6); color:#fff; border:none; border-radius:6px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px;">📥 Yuklab olish</button>
+          ${snippet ? `<div class="lesen-passage-snippet">${snippet}</div>` : ''}
+          <div class="lesen-passage-actions">
+            <button type="button" class="lesen-btn-read btn-read-item" data-id="${item.id}">👁️ O'qish</button>
+            <button type="button" class="lesen-btn-bot btn-send-bot-item" data-id="${item.id}">📥 Yuklab olish</button>
           </div>
         </div>
       `;
@@ -1044,12 +1163,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ==========================================
-  // Hören (Audio) kutubxonasi modali
+  // Hören (Audio) kutubxonasi modali (2 bosqichli daraja kartalari)
   // ==========================================
   const horenLibraryModal = document.getElementById('horen-modal');
   const btnCloseHorenModal = document.getElementById('btn-close-horen-modal');
   const horenLibraryBackdrop = document.getElementById('horen-backdrop');
-  const btnHorenFilters = document.querySelectorAll('.btn-horen-filter');
+  const horenLevelsView = document.getElementById('horen-levels-view');
+  const horenLevelsList = document.getElementById('horen-levels-list');
+  const horenDetailView = document.getElementById('horen-detail-view');
+  const btnHorenBack = document.getElementById('btn-horen-back');
+  const horenActiveLevelBadge = document.getElementById('horen-active-level-badge');
   const inpSearchHoren = document.getElementById('inp-search-horen');
   const horenListContainer = document.getElementById('horen-list-container');
 
@@ -1080,9 +1203,29 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function showHorenLevelsView() {
+    stopHorenAudio();
+    horenDetailView?.classList.add('hidden');
+    horenLevelsView?.classList.remove('hidden');
+  }
+
+  function openHorenLevelDetail(level) {
+    currentHorenLevel = level || 'ALL';
+    if (horenActiveLevelBadge) {
+      horenActiveLevelBadge.textContent = currentHorenLevel === 'ALL'
+        ? 'Barcha darajalar'
+        : `Nemis tili · ${currentHorenLevel}`;
+    }
+    if (inpSearchHoren) inpSearchHoren.value = '';
+    horenLevelsView?.classList.add('hidden');
+    horenDetailView?.classList.remove('hidden');
+    renderHorenList();
+  }
+
   function openHorenModal() {
     triggerHaptic('medium');
     horenLibraryModal?.classList.remove('hidden');
+    showHorenLevelsView();
     loadHorenList();
   }
 
@@ -1095,15 +1238,9 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('card-open-audio')?.addEventListener('click', openHorenModal);
   btnCloseHorenModal?.addEventListener('click', closeHorenModal);
   horenLibraryBackdrop?.addEventListener('click', closeHorenModal);
-
-  btnHorenFilters.forEach(btn => {
-    btn.addEventListener('click', () => {
-      triggerHaptic('light');
-      btnHorenFilters.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentHorenLevel = btn.getAttribute('data-level') || 'ALL';
-      renderHorenList();
-    });
+  btnHorenBack?.addEventListener('click', () => {
+    triggerHaptic('light');
+    showHorenLevelsView();
   });
 
   inpSearchHoren?.addEventListener('input', () => {
@@ -1111,20 +1248,38 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   async function loadHorenList() {
-    if (!horenListContainer) return;
-    horenListContainer.innerHTML = '<div style="text-align: center; color: var(--hint-color); padding: 25px;">⏳ Audiolar yuklanmoqda...</div>';
+    if (horenLevelsList && allHorenPassages.length === 0) {
+      horenLevelsList.innerHTML = '<div class="empty-state-text">⏳ Audiolar yuklanmoqda...</div>';
+    }
 
     try {
-      const res = await fetch('/api/quiz/passages?type=Listening');
+      const [res] = await Promise.all([
+        fetch('/api/quiz/passages?type=Listening'),
+        ensureCourseLevelsLoaded()
+      ]);
       if (res.ok) {
         allHorenPassages = await res.json();
+        renderModuleLevelCards({
+          containerEl: horenLevelsList,
+          actionLabel: 'Audiolarni ochish',
+          topShortcutHtml: allHorenPassages.length > 0
+            ? `<button type="button" class="module-all-shortcut-btn" data-select-level="ALL"><span>🎧 Barcha audiolar (${allHorenPassages.length} ta)</span><span>➔</span></button>`
+            : '',
+          getFooterText: (item) => {
+            const cnt = allHorenPassages.filter(p => p.level && p.level.toUpperCase() === item.level.toUpperCase()).length;
+            return cnt > 0 ? `${cnt} ta audio` : "Hozircha audio yo'q";
+          },
+          onSelect: (lvl) => openHorenLevelDetail(lvl)
+        });
         renderHorenList();
-      } else {
-        horenListContainer.innerHTML = '<div style="text-align: center; color: var(--hint-color); padding: 25px;">Audiolarni yuklab bo‘lmadi.</div>';
+      } else if (horenLevelsList) {
+        horenLevelsList.innerHTML = '<div class="empty-state-text">Audiolarni yuklab bo‘lmadi.</div>';
       }
     } catch (err) {
       console.error('Hören yuklashda xatolik:', err);
-      horenListContainer.innerHTML = '<div style="text-align: center; color: var(--hint-color); padding: 25px;">Server bilan bog‘lanishda xatolik yuz berdi.</div>';
+      if (horenLevelsList) {
+        horenLevelsList.innerHTML = '<div class="empty-state-text">Server bilan bog‘lanishda xatolik yuz berdi.</div>';
+      }
     }
   }
 
@@ -1152,7 +1307,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div style="display:flex; gap:10px; align-items:center;">
               <span style="font-size:24px;">🎧</span>
               <div>
-                <div style="font-weight:600; font-size:14px; color:var(--text-color, #fff); line-height:1.3;">${escapeHtml(item.title)}</div>
+                <div class="lesen-passage-title">${escapeHtml(item.title)}</div>
                 <span class="badge-mini" style="font-size:10px; margin-top:3px; display:inline-block;">${escapeHtml(item.level)} Daraja</span>
               </div>
             </div>
@@ -1171,8 +1326,8 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>
 
-          <div style="display:flex; gap:8px; margin-top:2px;">
-            <button type="button" class="res-btn btn-send-bot-item" data-id="${item.id}" style="flex:1; text-align:center; padding:8px 12px; font-size:12px; background:var(--accent-color, #3b82f6); color:#fff; border:none; border-radius:6px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
+          <div class="lesen-passage-actions">
+            <button type="button" class="lesen-btn-bot btn-send-bot-item" data-id="${item.id}">
               📥 Botga yuklab olish
             </button>
           </div>
@@ -1267,15 +1422,32 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Admin sub-navigatsiyasi (So'zlar, Testlar, Tadbirlar)
-  const adminTabBtns = document.querySelectorAll('.admin-subnav .admin-tab-btn');
+  // Admin Boshqaruv Markazi navigatsiyasi (Katta bo'lim kartalari -> Bo'lim ichi)
+  const adminHubView = document.getElementById('admin-hub-view');
+  const adminDetailView = document.getElementById('admin-detail-view');
+  const adminSectionTitleEl = document.getElementById('admin-section-title');
+  const btnAdminBack = document.getElementById('btn-admin-back');
+  const adminHubCards = document.querySelectorAll('.admin-hub-card');
   const adminSections = document.querySelectorAll('.admin-section');
+  const ADMIN_SECTION_TITLES = {
+    'sec-words': "So'zlar boshqaruvi",
+    'sec-tests': 'Materiallar',
+    'sec-events': 'Tadbirlar',
+    'sec-courses': 'Kurslar'
+  };
+
+  function showAdminHub() {
+    adminDetailView?.classList.add('hidden');
+    adminHubView?.classList.remove('hidden');
+  }
 
   function selectAdminSection(secId) {
     const validSecId = secId || 'sec-words';
-    adminTabBtns.forEach(b => {
-      b.classList.toggle('active', b.getAttribute('data-admin-sec') === validSecId);
-    });
+    adminHubView?.classList.add('hidden');
+    adminDetailView?.classList.remove('hidden');
+    if (adminSectionTitleEl) {
+      adminSectionTitleEl.textContent = ADMIN_SECTION_TITLES[validSecId] || 'Boshqaruv';
+    }
 
     adminSections.forEach((sec) => {
       sec.classList.toggle('active', sec.id === validSecId);
@@ -1287,13 +1459,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (validSecId === 'sec-courses') loadAdminCourses();
   }
 
-  adminTabBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const secId = btn.getAttribute('data-admin-sec');
+  adminHubCards.forEach((card) => {
+    card.addEventListener('click', () => {
+      const secId = card.getAttribute('data-admin-sec');
       if (!secId) return;
-      selectAdminSection(secId);
       triggerHaptic('light');
+      selectAdminSection(secId);
     });
+  });
+
+  btnAdminBack?.addEventListener('click', () => {
+    triggerHaptic('light');
+    showAdminHub();
   });
 
   // Tavsiya etiladigan manbalar va kabinet tugmalari
@@ -2486,7 +2663,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnCourseMute = document.getElementById('btn-course-mute');
   const courseMuteIconEl = document.getElementById('course-mute-icon');
   const btnCourseFullscreen = document.getElementById('btn-course-fullscreen');
-  const courseSpeedBtns = document.querySelectorAll('.course-speed-btn');
+  const courseSpeedPicker = document.getElementById('course-speed-picker');
+  const btnCourseSpeedToggle = document.getElementById('btn-course-speed-toggle');
+  const courseSpeedMenu = document.getElementById('course-speed-menu');
+  const courseSpeedOptions = document.querySelectorAll('.course-speed-option');
   const courseUnlockBannerEl = document.getElementById('course-unlock-banner');
   const courseUnlockTextEl = document.getElementById('course-unlock-text');
   const btnCourseNextLesson = document.getElementById('btn-course-next-lesson');
@@ -3260,6 +3440,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Fullscreen & Overlay elementlari
   const courseFsOverlay = document.getElementById('course-fs-overlay');
+  const courseFsTopEl = document.getElementById('course-fs-top');
   const courseFsTitleEl = document.getElementById('course-fs-title');
   const btnFsExit = document.getElementById('btn-fs-exit');
   const btnFsRotate = document.getElementById('btn-fs-rotate');
@@ -3301,9 +3482,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function setCourseSpeed(spd) {
     coursePlaybackRate = spd;
-    courseSpeedBtns.forEach(b => b.classList.toggle('active', parseFloat(b.getAttribute('data-speed') || '1') === spd));
+    courseSpeedOptions.forEach(opt => opt.classList.toggle('active', parseFloat(opt.getAttribute('data-speed') || '1') === spd));
+    if (btnCourseSpeedToggle) btnCourseSpeedToggle.textContent = `${spd}x`;
     if (btnFsSpeed) btnFsSpeed.textContent = `${spd}x`;
     if (courseVideoEl) courseVideoEl.playbackRate = spd;
+  }
+
+  function closeCourseSpeedMenu() {
+    courseSpeedMenu?.classList.add('hidden');
   }
 
   function clearCourseFsHideTimer() {
@@ -3347,6 +3533,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!courseVideoEl || !courseVideoWrap || isCourseFullscreen) return;
     isCourseFullscreen = true;
     isCourseRotated = isMobileClient() && window.innerHeight > window.innerWidth;
+    closeCourseSpeedMenu();
 
     coursePlayerModal?.classList.add('is-course-fullscreen');
     courseVideoWrap.classList.add('is-fullscreen');
@@ -3364,13 +3551,19 @@ document.addEventListener('DOMContentLoaded', () => {
     setCourseSpeed(coursePlaybackRate);
     showCourseFsControls(true);
 
+    const hasTgBackBtn = Boolean(tg?.BackButton?.show && tg?.initData);
+    btnFsExit?.classList.toggle('hidden', hasTgBackBtn);
+    courseFsTopEl?.classList.toggle('has-tg-back', hasTgBackBtn);
+
     try {
       if (tg?.isVersionAtLeast?.('8.0') && tg?.requestFullscreen) {
         tg.requestFullscreen();
       } else {
         tg?.expand?.();
       }
-      tg?.BackButton?.show?.();
+      if (hasTgBackBtn) {
+        tg.BackButton.show();
+      }
     } catch (e) {}
 
     if (!isMobileClient() && courseVideoWrap.requestFullscreen) {
@@ -3387,6 +3580,8 @@ document.addEventListener('DOMContentLoaded', () => {
     coursePlayerModal?.classList.remove('is-course-fullscreen');
     courseVideoWrap?.classList.remove('is-fullscreen', 'is-rotated', 'controls-visible');
     courseFsOverlay?.classList.add('hidden');
+    courseFsTopEl?.classList.remove('has-tg-back');
+    btnFsExit?.classList.remove('hidden');
 
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
@@ -3557,12 +3752,28 @@ document.addEventListener('DOMContentLoaded', () => {
   bindScrubberEvents(courseScrubberEl);
   bindScrubberEvents(courseFsScrubberEl);
 
-  courseSpeedBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const spd = parseFloat(btn.getAttribute('data-speed') || '1');
+  btnCourseSpeedToggle?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerHaptic('light');
+    courseSpeedMenu?.classList.toggle('hidden');
+  });
+
+  courseSpeedOptions.forEach(opt => {
+    opt.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const spd = parseFloat(opt.getAttribute('data-speed') || '1');
       setCourseSpeed(spd);
+      closeCourseSpeedMenu();
       triggerHaptic('light');
     });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (courseSpeedMenu && !courseSpeedMenu.classList.contains('hidden')) {
+      if (!courseSpeedPicker?.contains(e.target)) {
+        closeCourseSpeedMenu();
+      }
+    }
   });
 
   btnCourseFullscreen?.addEventListener('click', () => {
@@ -3674,7 +3885,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const statStreak = document.getElementById('stat-streak');
           if (statScore) statScore.textContent = data.userStats.score;
           if (statLevel) statLevel.textContent = data.userStats.level;
-          if (statStreak) statStreak.textContent = `${data.userStats.streakDays || 1} kun`;
+          if (statStreak) statStreak.textContent = `${data.userStats.streakDays || 1}-kunlik seriya`;
         }
 
         if (data.isCompleted && !wasCompleted) {

@@ -16,24 +16,6 @@
 </head>
 <body>
   <div id="app">
-    <!-- Header: Foydalanuvchi ma'lumotlari -->
-    <header class="app-header">
-      <div class="user-info">
-        <div class="avatar" id="user-avatar" title="Rejimni o'zgartirish">
-          <span id="avatar-fallback">👤</span>
-        </div>
-        <div class="user-details">
-          <span class="greeting">XAYRLI KUN,</span>
-          <h2 class="user-name" id="user-name">Foydalanuvchi</h2>
-          <span class="user-role-badge" id="user-role">Foydalanuvchi</span>
-        </div>
-      </div>
-      <div class="header-badge">
-        <span class="badge-dot"></span>
-        <span>Online</span>
-      </div>
-    </header>
-
     <!-- Asosiy kontent maydoni -->
     <main class="app-content">
 
@@ -41,28 +23,29 @@
            TAB 1: ASOSIY SAHIFA
            ========================================== -->
       <section id="tab-home" class="tab-pane active">
-        <!-- 1. Foydalanuvchi qisqa statistikasi (Seriya, Ball, Daraja) -->
-        <div class="stats-row">
-          <div class="stat-pill stat-pill-streak">
-            <span class="stat-icon">🔥</span>
-            <div class="stat-text">
-              <span class="stat-val" id="stat-streak">—</span>
-              <span class="stat-lbl">Seriya</span>
+        <!-- 1. Salomlashuv va qisqa ko'rsatkichlar (Maket uslubida) -->
+        <div class="home-greeting-row">
+          <div class="home-greeting-main" id="user-avatar" title="Admin rejimini yoqish">
+            <h2 class="home-greeting-title" id="user-name">Xayrli kun!</h2>
+            <div class="home-greeting-meta">
+              <span class="user-role-badge" id="user-role">Foydalanuvchi</span>
+              <span class="home-stats-inline">⭐ <strong id="stat-score">0</strong> ball • <strong id="stat-level">—</strong> daraja</span>
             </div>
           </div>
-          <div class="stat-pill">
-            <span class="stat-icon">⭐</span>
-            <div class="stat-text">
-              <span class="stat-val" id="stat-score">0</span>
-              <span class="stat-lbl">Ball</span>
-            </div>
-          </div>
-          <div class="stat-pill">
-            <span class="stat-icon">🎯</span>
-            <div class="stat-text">
-              <span class="stat-val text-accent" id="stat-level">—</span>
-              <span class="stat-lbl">Daraja</span>
-            </div>
+          <button type="button" class="home-bell-btn" id="btn-home-events-bell" title="Tadbirlarga o'tish" aria-label="Tadbirlar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- 2. Seriya banner kartasi -->
+        <div class="streak-banner-card">
+          <div class="streak-fire-badge">🔥</div>
+          <div class="streak-banner-info">
+            <div class="streak-banner-title" id="stat-streak">0-kunlik seriya</div>
+            <div class="streak-banner-sub">Seriyani uzmaslik uchun bugun darsga kiring</div>
           </div>
         </div>
 
@@ -332,19 +315,71 @@
            TAB 5: ADMIN BOSHQARUV PANELI (Faqat Admin)
            ========================================== -->
       <section id="tab-admin" class="tab-pane">
-        <div class="banner-box banner-purple">
-          <div class="banner-icon">⚙️</div>
-          <h3>Boshqaruv Markazi</h3>
-          <p>Ma'lumotlar bazasiga ma'lumot kiritish va boshqarish</p>
+        <!-- 1-bosqich: Boshqaruv Markazi (Katta bo'lim kartalari) -->
+        <div id="admin-hub-view">
+          <div class="banner-box banner-purple">
+            <div class="banner-icon">⚙️</div>
+            <h3>Boshqaruv Markazi</h3>
+            <p>Ma'lumotlar bazasiga ma'lumot kiritish va boshqarish</p>
+          </div>
+
+          <div class="admin-hub-grid">
+            <div class="admin-hub-card" data-admin-sec="sec-words">
+              <div class="admin-hub-top">
+                <span class="admin-hub-icon-box icon-amber">🗂</span>
+                <span class="grid-arrow">➔</span>
+              </div>
+              <div class="admin-hub-info">
+                <h4>So'zlar</h4>
+                <p>Lug'at va flesh-kartochkalar</p>
+              </div>
+            </div>
+
+            <div class="admin-hub-card" data-admin-sec="sec-tests">
+              <div class="admin-hub-top">
+                <span class="admin-hub-icon-box icon-purple">📚</span>
+                <span class="grid-arrow">➔</span>
+              </div>
+              <div class="admin-hub-info">
+                <h4>Materiallar</h4>
+                <p>Lesen matnlari va Hören audiolari</p>
+              </div>
+            </div>
+
+            <div class="admin-hub-card" data-admin-sec="sec-events">
+              <div class="admin-hub-top">
+                <span class="admin-hub-icon-box icon-green">🗓</span>
+                <span class="grid-arrow">➔</span>
+              </div>
+              <div class="admin-hub-info">
+                <h4>Tadbirlar</h4>
+                <p>Jonli darslar va qatnashuvchilar</p>
+              </div>
+            </div>
+
+            <div class="admin-hub-card admin-hub-card-featured" data-admin-sec="sec-courses">
+              <div class="admin-hub-top">
+                <span class="admin-hub-icon-box icon-blue">🎬</span>
+                <span class="grid-arrow">➔</span>
+              </div>
+              <div class="admin-hub-info">
+                <h4>Kurslar</h4>
+                <p>Video darslar va sinxronizatsiya</p>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <!-- Admin ichki bo'limlari tanlagichi -->
-        <div class="admin-subnav">
-          <button class="admin-tab-btn active" data-admin-sec="sec-words">🗂 So'zlar</button>
-          <button class="admin-tab-btn" data-admin-sec="sec-tests">📚 Materiallar</button>
-          <button class="admin-tab-btn" data-admin-sec="sec-events">🗓 Tadbirlar</button>
-          <button class="admin-tab-btn" data-admin-sec="sec-courses">🎬 Kurslar</button>
-        </div>
+        <!-- 2-bosqich: Tanlangan Admin bo'limi -->
+        <div id="admin-detail-view" class="hidden">
+          <div class="courses-top-bar">
+            <button type="button" class="courses-back-btn" id="btn-admin-back">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+              <span>Boshqaruv</span>
+            </button>
+            <h3 class="courses-page-title" id="admin-section-title">Boshqaruv</h3>
+            <span style="width: 68px;"></span>
+          </div>
 
         <!-- 1. So'zlar boshqaruvi (Flashcards CRUD) -->
         <div id="sec-words" class="admin-section active">
@@ -656,6 +691,7 @@
             </div>
           </div>
         </div>
+        </div>
       </section>
 
     </main>
@@ -663,7 +699,7 @@
     <!-- Flashcard So'z Trenajyori Modali -->
     <div id="trainer-modal" class="trainer-modal hidden">
       <div class="trainer-backdrop" id="trainer-backdrop"></div>
-      <div class="trainer-sheet">
+      <div class="trainer-sheet module-sheet-tall">
         <div class="trainer-header">
           <div class="trainer-title-wrap">
             <span class="trainer-icon">🗂</span>
@@ -675,87 +711,90 @@
           <button class="modal-close-btn" id="btn-close-trainer" title="Yopish">✕</button>
         </div>
 
-        <!-- 3-rasm: Daraja tanlash pills -->
-        <div class="trainer-levels">
-          <button class="level-pill active" data-level="A1">A1</button>
-          <button class="level-pill" data-level="A2">A2</button>
-          <button class="level-pill" data-level="B1">B1</button>
-          <button class="level-pill" data-level="B2">B2</button>
+        <!-- 1-bosqich: Daraja tanlash kartalari -->
+        <div id="trainer-levels-view" class="module-levels-scroll">
+          <div id="trainer-levels-list" class="courses-levels-list">
+            <div class="empty-state-text">⏳ Darajalar yuklanmoqda...</div>
+          </div>
         </div>
 
-        <!-- Unit tanlash pills (Dinamik yuklanadi) -->
-        <div class="trainer-units" id="trainer-units-container"></div>
+        <!-- 2-bosqich: Tanlangan daraja kartochkalari -->
+        <div id="trainer-session-view" class="hidden">
+          <div class="courses-top-bar" style="margin-bottom: 10px;">
+            <button type="button" class="courses-back-btn" id="btn-trainer-back">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+              <span>Darajalar</span>
+            </button>
+            <span class="course-detail-pill" id="trainer-active-level-badge">Nemis tili · A1</span>
+          </div>
 
-        <!-- Progress bar va hisoblagich -->
-        <div class="trainer-meta-row">
-          <span class="trainer-counter" id="trainer-card-counter">Kartochka 1 / 10</span>
+          <!-- Unit tanlash pills (Dinamik yuklanadi) -->
+          <div class="trainer-units" id="trainer-units-container"></div>
 
-        </div>
-        <div class="trainer-progress-bar">
-          <div class="progress-fill" id="trainer-progress-fill" style="width: 10%;"></div>
-        </div>
+          <!-- Progress bar va hisoblagich -->
+          <div class="trainer-meta-row">
+            <span class="trainer-counter" id="trainer-card-counter">Kartochka 1 / 10</span>
+          </div>
+          <div class="trainer-progress-bar">
+            <div class="progress-fill" id="trainer-progress-fill" style="width: 10%;"></div>
+          </div>
 
-        <!-- Flesh-karta container (Old va Orqa tomoni) -->
-        <div class="flashcard-container" id="flashcard-container">
-          <div class="flashcard" id="flashcard">
-            <!-- Old tomoni (Nemischa) -->
-            <div class="card-face card-front">
-              <span class="card-hint">Old tomoni • Aylantirish uchun bosing</span>
-              <div class="card-body-center">
-                <span class="card-article" id="card-article"></span>
-                <h2 class="card-word" id="card-german">Yuklanmoqda...</h2>
+          <!-- Flesh-karta container (Old va Orqa tomoni) -->
+          <div class="flashcard-container" id="flashcard-container">
+            <div class="flashcard" id="flashcard">
+              <!-- Old tomoni (Nemischa) -->
+              <div class="card-face card-front">
+                <span class="card-hint">Old tomoni • Aylantirish uchun bosing</span>
+                <div class="card-body-center">
+                  <span class="card-article" id="card-article"></span>
+                  <h2 class="card-word" id="card-german">Yuklanmoqda...</h2>
+                </div>
+                <button class="card-audio-btn" id="btn-speak-card" title="Tinglash">🔊 Talaffuz</button>
               </div>
-              <button class="card-audio-btn" id="btn-speak-card" title="Tinglash">🔊 Talaffuz</button>
-            </div>
 
-            <!-- Orqa tomoni (O'zbekcha) -->
-            <div class="card-face card-back">
-              <span class="card-hint">Orqa tomoni • Tarjimasi</span>
-              <div class="card-body-center">
-                <h3 class="card-trans" id="card-uzbek"></h3>
-                <div class="card-example-box" id="card-example-wrap">
-                  <p class="ex-de" id="card-sample-de"></p>
-                  <p class="ex-uz" id="card-sample-uz"></p>
+              <!-- Orqa tomoni (O'zbekcha) -->
+              <div class="card-face card-back">
+                <span class="card-hint">Orqa tomoni • Tarjimasi</span>
+                <div class="card-body-center">
+                  <h3 class="card-trans" id="card-uzbek"></h3>
+                  <div class="card-example-box" id="card-example-wrap">
+                    <p class="ex-de" id="card-sample-de"></p>
+                    <p class="ex-uz" id="card-sample-uz"></p>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Javob tugmalari -->
-        <div class="trainer-nav-row" id="trainer-actions">
-          <button type="button" class="btn-nav-prev" id="btn-trainer-prev" title="Oldingi karta">
-            <span>⬅️ Oldingi</span>
-          </button>
-          <button type="button" class="btn-nav-next" id="btn-trainer-next" title="Keyingi karta">
-            <span>Keyingi ➔</span>
-          </button>
-        </div>
-        <div style="display:none">
-            <span class="btn-action-icon">🔄</span>
-            <div class="btn-action-text">
-              <strong>Qaytarish</strong>
-              <small>+2 ball</small>
-            </div>
-          </button>
-          <button class="btn-action-know" id="btn-trainer-know">
-            <span class="btn-action-icon">✅</span>
-            <div class="btn-action-text">
-              <strong>Bilaman</strong>
-              <small>+10 ball</small>
-            </div>
-          </button>
-        </div>
+          <!-- Javob tugmalari -->
+          <div class="trainer-nav-row" id="trainer-actions">
+            <button type="button" class="btn-nav-prev" id="btn-trainer-prev" title="Oldingi karta">
+              <span>⬅️ Oldingi</span>
+            </button>
+            <button type="button" class="btn-nav-next" id="btn-trainer-next" title="Keyingi karta">
+              <span>Keyingi ➔</span>
+            </button>
+          </div>
+          <div style="display:none">
+            <button class="btn-action-know" id="btn-trainer-know">
+              <span class="btn-action-icon">✅</span>
+              <div class="btn-action-text">
+                <strong>Bilaman</strong>
+                <small>+10 ball</small>
+              </div>
+            </button>
+          </div>
 
-        <!-- Mashg'ulot yakunlangandagi ekran -->
-        <div class="trainer-finished hidden" id="trainer-finished">
-          <div class="finished-icon">🎉</div>
-          <h3>Mashg'ulot yakunlandi!</h3>
-          <p id="finished-desc">10 ta so'z muvaffaqiyatli mashq qilindi.</p>
-          <p class="finished-hint">Siz ushbu to‘plamdagi barcha so‘zlarni ko‘rib chiqdingiz.</p>
-          <button class="submit-btn btn-blue" id="btn-trainer-restart">
-            🔄 Boshidan ko‘rish
-          </button>
+          <!-- Mashg'ulot yakunlangandagi ekran -->
+          <div class="trainer-finished hidden" id="trainer-finished">
+            <div class="finished-icon">🎉</div>
+            <h3>Mashg'ulot yakunlandi!</h3>
+            <p id="finished-desc">10 ta so'z muvaffaqiyatli mashq qilindi.</p>
+            <p class="finished-hint">Siz ushbu to‘plamdagi barcha so‘zlarni ko‘rib chiqdingiz.</p>
+            <button class="submit-btn btn-blue" id="btn-trainer-restart">
+              🔄 Boshidan ko‘rish
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -763,7 +802,7 @@
     <!-- Lesen: Nemischa matnlar kutubxonasi Modali -->
     <div id="lesen-library-modal" class="trainer-modal hidden" style="z-index: 2200;">
       <div class="trainer-backdrop" id="lesen-library-backdrop"></div>
-      <div class="trainer-sheet" style="max-height: 85vh; display: flex; flex-direction: column;">
+      <div class="trainer-sheet module-sheet-tall">
         <div class="trainer-header">
           <div class="trainer-title-wrap">
             <span class="trainer-icon">📖</span>
@@ -775,21 +814,29 @@
           <button class="modal-close-btn" id="btn-close-lesen-modal" title="Yopish">✕</button>
         </div>
 
-        <!-- Filter va Qidiruv qatori -->
-        <div style="padding: 10px 16px; border-bottom: 1px solid var(--border-color, #2a3447); background: var(--card-bg, #1e2638);">
-          <div class="admin-tabs" style="margin-bottom: 8px;">
-            <button class="lesen-tab-btn active btn-lesen-filter" data-level="ALL">Barchasi</button>
-            <button class="lesen-tab-btn btn-lesen-filter" data-level="A1">A1</button>
-            <button class="lesen-tab-btn btn-lesen-filter" data-level="A2">A2</button>
-            <button class="lesen-tab-btn btn-lesen-filter" data-level="B1">B1</button>
-            <button class="lesen-tab-btn btn-lesen-filter" data-level="B2">B2</button>
+        <!-- 1-bosqich: Daraja tanlash kartalari -->
+        <div id="lesen-levels-view" class="module-levels-scroll">
+          <div id="lesen-levels-list" class="courses-levels-list">
+            <div class="empty-state-text">⏳ Matnlar yuklanmoqda...</div>
           </div>
-          <input type="text" id="inp-search-lesen" class="form-control" placeholder="🔍 Fayl nomi bo'yicha qidiruv...">
         </div>
 
-        <!-- Matnlar ro'yxati -->
-        <div id="lesen-list-container" style="flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
-          <div style="text-align: center; color: var(--hint-color); padding: 20px;">Yuklanmoqda...</div>
+        <!-- 2-bosqich: Tanlangan daraja matnlari -->
+        <div id="lesen-detail-view" class="module-detail-flex hidden">
+          <div class="module-detail-toolbar">
+            <div class="courses-top-bar" style="margin-bottom: 8px;">
+              <button type="button" class="courses-back-btn" id="btn-lesen-back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+                <span>Darajalar</span>
+              </button>
+              <span class="course-detail-pill" id="lesen-active-level-badge">Nemis tili · A1</span>
+            </div>
+            <input type="text" id="inp-search-lesen" class="form-control" placeholder="🔍 Fayl nomi bo'yicha qidiruv...">
+          </div>
+
+          <div id="lesen-list-container" class="module-detail-scroll">
+            <div class="empty-state-text">Yuklanmoqda...</div>
+          </div>
         </div>
       </div>
     </div>
@@ -797,7 +844,7 @@
     <!-- 🎧 Hören (Audio) Kutubxonasi Modali -->
     <div id="horen-modal" class="trainer-modal hidden" style="z-index: 2400;">
       <div class="trainer-backdrop" id="horen-backdrop"></div>
-      <div class="trainer-sheet" style="max-height: 85vh; display: flex; flex-direction: column;">
+      <div class="trainer-sheet module-sheet-tall">
         <div class="trainer-header">
           <div class="trainer-title-wrap">
             <span class="trainer-icon">🎧</span>
@@ -809,21 +856,29 @@
           <button class="modal-close-btn" id="btn-close-horen-modal" title="Yopish">✕</button>
         </div>
 
-        <!-- Filter va Qidiruv qatori -->
-        <div style="padding: 10px 16px; border-bottom: 1px solid var(--border-color, #2a3447); background: var(--card-bg, #1e2638);">
-          <div class="admin-tabs" style="margin-bottom: 8px;">
-            <button class="lesen-tab-btn active btn-horen-filter" data-level="ALL">Barchasi</button>
-            <button class="lesen-tab-btn btn-horen-filter" data-level="A1">A1</button>
-            <button class="lesen-tab-btn btn-horen-filter" data-level="A2">A2</button>
-            <button class="lesen-tab-btn btn-horen-filter" data-level="B1">B1</button>
-            <button class="lesen-tab-btn btn-horen-filter" data-level="B2">B2</button>
+        <!-- 1-bosqich: Daraja tanlash kartalari -->
+        <div id="horen-levels-view" class="module-levels-scroll">
+          <div id="horen-levels-list" class="courses-levels-list">
+            <div class="empty-state-text">⏳ Audiolar yuklanmoqda...</div>
           </div>
-          <input type="text" id="inp-search-horen" class="form-control" placeholder="🔍 Audio mavzusi bo'yicha qidiruv...">
         </div>
 
-        <!-- Audiolar ro'yxati -->
-        <div id="horen-list-container" style="flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
-          <div style="text-align: center; color: var(--hint-color); padding: 20px;">Yuklanmoqda...</div>
+        <!-- 2-bosqich: Tanlangan daraja audiolari -->
+        <div id="horen-detail-view" class="module-detail-flex hidden">
+          <div class="module-detail-toolbar">
+            <div class="courses-top-bar" style="margin-bottom: 8px;">
+              <button type="button" class="courses-back-btn" id="btn-horen-back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+                <span>Darajalar</span>
+              </button>
+              <span class="course-detail-pill" id="horen-active-level-badge">Nemis tili · A1</span>
+            </div>
+            <input type="text" id="inp-search-horen" class="form-control" placeholder="🔍 Audio mavzusi bo'yicha qidiruv...">
+          </div>
+
+          <div id="horen-list-container" class="module-detail-scroll">
+            <div class="empty-state-text">Yuklanmoqda...</div>
+          </div>
         </div>
       </div>
     </div>
@@ -900,10 +955,9 @@
 
             <!-- To'liq ekran (Fullscreen) Overlay Boshqaruvi -->
             <div class="course-fs-overlay hidden" id="course-fs-overlay">
-              <div class="course-fs-top">
-                <button type="button" class="course-fs-btn" id="btn-fs-exit" title="Orqaga">
+              <div class="course-fs-top" id="course-fs-top">
+                <button type="button" class="course-fs-btn course-fs-icon-btn" id="btn-fs-exit" title="Orqaga" aria-label="Orqaga">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-                  <span>Orqaga</span>
                 </button>
                 <span class="course-fs-title" id="course-fs-title">Video dars</span>
                 <button type="button" class="course-fs-btn" id="btn-fs-rotate" title="Ekran yo'nalishini o'zgartirish" aria-label="Ekran yo'nalishini o'zgartirish">
@@ -955,12 +1009,15 @@
                 <button type="button" class="course-ctrl-btn course-icon-mini" id="btn-course-mute" title="Ovozni o'chirish / yoqish" aria-label="Ovoz">
                   <span id="course-mute-icon">🔊</span>
                 </button>
-                <div class="course-speed-pills" id="course-speed-pills">
-                  <button type="button" class="course-speed-btn" data-speed="0.75">0.75x</button>
-                  <button type="button" class="course-speed-btn active" data-speed="1">1x</button>
-                  <button type="button" class="course-speed-btn" data-speed="1.25">1.25x</button>
-                  <button type="button" class="course-speed-btn" data-speed="1.5">1.5x</button>
-                  <button type="button" class="course-speed-btn" data-speed="2">2x</button>
+                <div class="course-speed-picker" id="course-speed-picker">
+                  <button type="button" class="course-ctrl-btn course-speed-toggle-btn" id="btn-course-speed-toggle" title="Ijro tezligi" aria-label="Ijro tezligi">1x</button>
+                  <div class="course-speed-menu hidden" id="course-speed-menu">
+                    <button type="button" class="course-speed-option" data-speed="0.75"><span>0.75x</span><span class="spd-check">✓</span></button>
+                    <button type="button" class="course-speed-option active" data-speed="1"><span>1x (Oddiy)</span><span class="spd-check">✓</span></button>
+                    <button type="button" class="course-speed-option" data-speed="1.25"><span>1.25x</span><span class="spd-check">✓</span></button>
+                    <button type="button" class="course-speed-option" data-speed="1.5"><span>1.5x</span><span class="spd-check">✓</span></button>
+                    <button type="button" class="course-speed-option" data-speed="2"><span>2x</span><span class="spd-check">✓</span></button>
+                  </div>
                 </div>
                 <button type="button" class="course-ctrl-btn course-icon-mini" id="btn-course-fullscreen" title="To'liq ekran" aria-label="To'liq ekran">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
