@@ -112,7 +112,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (levelEl) levelEl.textContent = data.stats.level || 'A1';
 
             // Kabinet ko'rsatkichlari (1-rasm)
-            const profStatTests = document.getElementById('prof-stat-tests');
             const profStatRank = document.getElementById('prof-stat-rank');
             const profStatScore = document.getElementById('prof-stat-score');
             const profStatLevel = document.getElementById('prof-stat-level');
@@ -120,7 +119,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const profAvatar = document.getElementById('prof-avatar');
             const profBadge = document.getElementById('prof-badge');
 
-            if (profStatTests) profStatTests.textContent = data.stats.completedTestsCount || 0;
             if (profStatRank) profStatRank.textContent = data.stats.rankPosition ? `#${data.stats.rankPosition}` : '#1';
             if (profStatScore) profStatScore.textContent = data.stats.score;
             if (profStatLevel) profStatLevel.textContent = data.stats.level || 'A1';
@@ -753,7 +751,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function switchTab(targetTabId) {
     navItems.forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-tab') === targetTabId);
+      const btnTab = btn.getAttribute('data-tab');
+      const isActive = btnTab === targetTabId || (targetTabId === 'tab-courses' && btnTab === 'tab-home');
+      btn.classList.toggle('active', isActive);
     });
 
     tabPanes.forEach((pane) => {
@@ -828,7 +828,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="rank-badge">${badgeHtml}</div>
             <div class="rank-info">
               <span class="rank-name">${displayName}</span>
-              <span class="rank-meta">${u.testsCount} ta test • ${u.score} ball</span>
+              <span class="rank-meta">${escapeHtml(u.level || 'A1')} daraja • ${u.score} ball</span>
             </div>
             <span class="rank-score">${u.score} ⭐</span>
           </div>
@@ -842,7 +842,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="rank-badge">#${currentUser.rank}</div>
             <div class="rank-info">
               <span class="rank-name">Siz (${escapeHtml(currentUser.fullName)})</span>
-              <span class="rank-meta">${currentUser.testsCount} ta test • ${currentUser.score} ball</span>
+              <span class="rank-meta">${escapeHtml(currentUser.level || 'A1')} daraja • ${currentUser.score} ball</span>
             </div>
             <span class="rank-score">${currentUser.score} ⭐</span>
           </div>
@@ -855,10 +855,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // 2x2 kartalardan: Placement Test (Darajani aniqlash)
-  document.getElementById('card-open-tests')?.addEventListener('click', () => {
-    triggerHaptic('medium');
-    openPlacementTestModal();
+  // 2x2 kartalardan: Video Kurslar sahifasini ochish va Orqaga qaytish
+  document.getElementById('card-open-courses')?.addEventListener('click', () => {
+    switchTab('tab-courses');
+  });
+
+  document.getElementById('btn-courses-back')?.addEventListener('click', () => {
+    switchTab('tab-home');
   });
 
   // ==========================================
@@ -1257,10 +1260,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (validSecId === 'sec-words') loadAdminWords();
     if (validSecId === 'sec-events') loadAdminEvents();
-    if (validSecId === 'sec-tests') {
-      loadAdminPassages();
-      loadAdminQuizQuestions();
-    }
+    if (validSecId === 'sec-tests') loadAdminPassages();
     if (validSecId === 'sec-courses') loadAdminCourses();
   }
 
@@ -1296,11 +1296,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-set-reminder')?.addEventListener('click', () => {
     triggerHaptic('medium');
     notify('🔔 Eslatma o‘rnatildi! Dars boshlanishidan 1 soat oldin bot xabar yuboradi.');
-  });
-
-  document.getElementById('btn-prof-favorites')?.addEventListener('click', () => {
-    triggerHaptic('light');
-    notify('⭐ Saqlangan manbalar ro‘yxati bo‘sh.');
   });
 
   document.getElementById('btn-prof-certificates')?.addEventListener('click', () => {
@@ -1823,56 +1818,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
   // ==========================================
-  // 8. Darajani aniqlash testi (Placement Test) & Audio Pleer
+  // 8. Hujjat va Matn o'qish Modali (Lesen Reader)
   // ==========================================
-  const quizModal = document.getElementById('quiz-modal');
-  const btnCloseQuiz = document.getElementById('btn-close-quiz');
-  const quizBackdrop = document.getElementById('quiz-backdrop');
-
-  const quizTestBody = document.getElementById('quiz-test-body');
-  const quizResultView = document.getElementById('quiz-result-view');
-  const quizLoadingView = document.getElementById('quiz-loading-view');
-  const quizLoadingMsg = document.getElementById('quiz-loading-msg');
-
-  const quizSectionBadge = document.getElementById('quiz-section-badge');
-  const quizQCounter = document.getElementById('quiz-q-counter');
-  const quizProgressFill = document.getElementById('quiz-progress-fill');
-
-  const quizPassageBox = document.getElementById('quiz-passage-box');
-  const quizPassageTitle = document.getElementById('quiz-passage-title');
-  const quizPassageLevel = document.getElementById('quiz-passage-level');
-  const quizPassageText = document.getElementById('quiz-passage-text');
-
-  const quizAudioBox = document.getElementById('quiz-audio-box');
-  const quizAudioTitle = document.getElementById('quiz-audio-title');
-  const quizHtml5Audio = document.getElementById('quiz-html5-audio');
-  const quizBtnPlayPause = document.getElementById('quiz-btn-play-pause');
-  const quizPlayIcon = document.getElementById('quiz-play-icon');
-  const quizPauseIcon = document.getElementById('quiz-pause-icon');
-  const quizCurTime = document.getElementById('quiz-cur-time');
-  const quizTotalTime = document.getElementById('quiz-total-time');
-  const quizScrubberTrack = document.getElementById('quiz-scrubber-track');
-  const quizScrubberFill = document.getElementById('quiz-scrubber-fill');
-  const quizScrubberKnob = document.getElementById('quiz-scrubber-knob');
-
-  const quizQLabel = document.getElementById('quiz-q-label');
-  const quizQText = document.getElementById('quiz-q-text');
-  const quizOptionsList = document.getElementById('quiz-options-list');
-
-  const btnQuizPrev = document.getElementById('btn-quiz-prev');
-  const btnQuizNext = document.getElementById('btn-quiz-next');
-  const btnQuizNextText = document.getElementById('btn-quiz-next-text');
-  const btnQuizFinishClose = document.getElementById('btn-quiz-finish-close');
-
-  let activeQuizTest = null; // { testId, totalQuestions, passages: [], questions: [] }
-  let currentQuizQIndex = 0;
-  let userQuizAnswers = {};  // { [questionId]: 'A' | 'B' | 'C' | 'D' }
-  let isAudioPlaying = false;
-
-  // Format seconds to mm:ss
-  
-  // Reading: To'liq fayl / matnni o'qish modali
-  const btnQuizReadFull = document.getElementById('btn-quiz-read-full');
   const quizReaderModal = document.getElementById('quiz-reader-modal');
   const quizReaderTitle = document.getElementById('quiz-reader-title');
   const quizReaderLevel = document.getElementById('quiz-reader-level');
@@ -1974,7 +1921,6 @@ document.addEventListener('DOMContentLoaded', () => {
               quizReaderFullText.textContent = txt;
               quizReaderFullText.classList.remove('hidden');
             }
-            if (quizPassageText) quizPassageText.textContent = txt;
           })
           .catch(() => {
             quizReaderLoading?.classList.add('hidden');
@@ -2062,15 +2008,6 @@ document.addEventListener('DOMContentLoaded', () => {
     quizReaderModal?.classList.add('hidden');
   }
 
-  btnQuizReadFull?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    openQuizReaderModal();
-  });
-  quizPassageBox?.addEventListener('click', (e) => {
-    if (!e.target.closest('#btn-quiz-read-full')) {
-      openQuizReaderModal();
-    }
-  });
   btnCloseQuizReader?.addEventListener('click', closeQuizReaderModal);
   btnQuizReaderClose?.addEventListener('click', closeQuizReaderModal);
   quizReaderBackdrop?.addEventListener('click', closeQuizReaderModal);
@@ -2089,398 +2026,18 @@ document.addEventListener('DOMContentLoaded', () => {
     return url.startsWith('/') ? url : `/${url}`;
   }
 
-  // Audio boshqaruv funktsiyalari
-  function stopQuizAudio() {
-    if (quizHtml5Audio) {
-      quizHtml5Audio.pause();
-      quizHtml5Audio.currentTime = 0;
-    }
-    isAudioPlaying = false;
-    quizPlayIcon?.classList.remove('hidden');
-    quizPauseIcon?.classList.add('hidden');
-    if (quizScrubberFill) quizScrubberFill.style.width = '0%';
-    if (quizScrubberKnob) quizScrubberKnob.style.left = '0%';
-    if (quizCurTime) quizCurTime.textContent = '00:00';
-  }
-
-  function toggleQuizAudio() {
-    if (!quizHtml5Audio || !quizHtml5Audio.src) return;
-    if (quizHtml5Audio.paused) {
-      quizHtml5Audio.play().then(() => {
-        isAudioPlaying = true;
-        quizPlayIcon?.classList.add('hidden');
-        quizPauseIcon?.classList.remove('hidden');
-      }).catch(err => {
-        console.warn('Audio ijro etishda xatolik:', err);
-        notify('⚠️ Audio ijro etilmadi. Internetni tekshiring.');
-      });
-    } else {
-      quizHtml5Audio.pause();
-      isAudioPlaying = false;
-      quizPlayIcon?.classList.remove('hidden');
-      quizPauseIcon?.classList.add('hidden');
-    }
-  }
-
-  quizBtnPlayPause?.addEventListener('click', () => {
-    triggerHaptic('light');
-    toggleQuizAudio();
-  });
-
-  quizHtml5Audio?.addEventListener('timeupdate', () => {
-    if (!quizHtml5Audio.duration) return;
-    const cur = quizHtml5Audio.currentTime;
-    const dur = quizHtml5Audio.duration;
-    const pct = Math.min(100, Math.max(0, (cur / dur) * 100));
-
-    if (quizCurTime) quizCurTime.textContent = formatQuizTime(cur);
-    if (quizScrubberFill) quizScrubberFill.style.width = pct + '%';
-    if (quizScrubberKnob) quizScrubberKnob.style.left = pct + '%';
-  });
-
-  quizHtml5Audio?.addEventListener('loadedmetadata', () => {
-    if (quizTotalTime && quizHtml5Audio.duration) {
-      quizTotalTime.textContent = formatQuizTime(quizHtml5Audio.duration);
-    }
-  });
-
-  quizHtml5Audio?.addEventListener('ended', () => {
-    isAudioPlaying = false;
-    quizPlayIcon?.classList.remove('hidden');
-    quizPauseIcon?.classList.add('hidden');
-    if (quizScrubberFill) quizScrubberFill.style.width = '0%';
-    if (quizScrubberKnob) quizScrubberKnob.style.left = '0%';
-    if (quizCurTime) quizCurTime.textContent = '00:00';
-  });
-
-  quizScrubberTrack?.addEventListener('click', (e) => {
-    if (!quizHtml5Audio || !quizHtml5Audio.duration) return;
-    const rect = quizScrubberTrack.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const pct = Math.max(0, Math.min(1, clickX / rect.width));
-    quizHtml5Audio.currentTime = pct * quizHtml5Audio.duration;
-  });
-
-  // Modalni ochish va testni boshlash
-  async function openPlacementTestModal() {
-    stopQuizAudio();
-    quizModal?.classList.remove('hidden');
-    quizTestBody?.classList.add('hidden');
-    quizResultView?.classList.add('hidden');
-    quizLoadingView?.classList.remove('hidden');
-    if (quizLoadingMsg) quizLoadingMsg.textContent = 'Daraja testi yuklanmoqda (20 ta savol)...';
-
-    try {
-      const res = await fetch('/api/quiz/placement');
-      if (res.ok) {
-        const testData = await res.json();
-        const readingPassages = testData.readingPassages || [];
-        const listeningPassages = testData.listeningPassages || [];
-        const passages = [...readingPassages, ...listeningPassages];
-
-        // 1-bo'lim: Lesen savollari (turli darajalar o'zaro tasodifiy aralashadi)
-        const readingQuestions = [];
-        readingPassages.forEach(p => {
-          (p.questions || []).forEach(q => {
-            readingQuestions.push({ ...q, passageId: p.id });
-          });
-        });
-        readingQuestions.sort(() => Math.random() - 0.5);
-
-        // 2-bo'lim: Hören savollari (turli darajalar o'zaro tasodifiy aralashadi)
-        const listeningQuestions = [];
-        listeningPassages.forEach(p => {
-          (p.questions || []).forEach(q => {
-            listeningQuestions.push({ ...q, passageId: p.id });
-          });
-        });
-        listeningQuestions.sort(() => Math.random() - 0.5);
-
-        const questions = [...readingQuestions, ...listeningQuestions];
-
-        if (questions.length === 0) {
-          if (quizLoadingMsg) quizLoadingMsg.textContent = '⚠️ Hozircha test savollari shakllantirilmagan.';
-          return;
-        }
-
-        activeQuizTest = {
-          testId: testData.testId || Date.now().toString(),
-          passages: passages,
-          questions: questions
-        };
-        currentQuizQIndex = 0;
-        userQuizAnswers = {};
-
-        quizLoadingView?.classList.add('hidden');
-        quizTestBody?.classList.remove('hidden');
-        renderQuizQuestion(0);
-      } else {
-        if (quizLoadingMsg) quizLoadingMsg.textContent = '❌ Test savollarini yuklab bo‘lmadi.';
-      }
-    } catch (err) {
-      console.error('Testni yuklashda server xatoligi:', err);
-      if (quizLoadingMsg) quizLoadingMsg.textContent = '❌ Server bilan bog‘lanishda xatolik.';
-    }
-  }
-
-  function closePlacementTestModal() {
-    stopQuizAudio();
-    closeQuizReaderModal();
-    quizModal?.classList.add('hidden');
-  }
-
-  btnCloseQuiz?.addEventListener('click', closePlacementTestModal);
-  quizBackdrop?.addEventListener('click', closePlacementTestModal);
-
-  // Savolni render qilish
-  function renderQuizQuestion(index) {
-    if (!activeQuizTest || !activeQuizTest.questions[index]) return;
-
-    stopQuizAudio();
-    const q = activeQuizTest.questions[index];
-    const totalQ = activeQuizTest.questions.length;
-    const passage = (activeQuizTest.passages || []).find(p => p.id === q.passageId);
-
-    // Hisoblagich va Progress
-    if (quizQCounter) quizQCounter.textContent = `Savol ${index + 1} / ${totalQ}`;
-    if (quizProgressFill) {
-      const pct = Math.round(((index + 1) / totalQ) * 100);
-      quizProgressFill.style.width = pct + '%';
-    }
-
-    // Reading (type == 1) yoki Listening (type == 2) ko'rinishi
-    const isListening = passage && (passage.type === 2 || passage.type === 'Listening' || passage.type === '2');
-    if (quizSectionBadge) {
-      quizSectionBadge.textContent = isListening 
-        ? "2-BO'LIM: HÖREN (TINGLASH)" 
-        : "1-BO'LIM: LESEN (O'QISH)";
-    }
-
-    if (isListening) {
-      quizPassageBox?.classList.add('hidden');
-      quizAudioBox?.classList.remove('hidden');
-      if (quizAudioTitle) quizAudioTitle.textContent = passage.title || 'Audio dialog';
-      if (quizHtml5Audio) {
-        quizHtml5Audio.src = getAbsoluteAudioUrl(passage.fileUrl || passage.url || passage.audioUrl);
-        quizHtml5Audio.load();
-      }
-      if (quizCurTime) quizCurTime.textContent = '00:00';
-      if (quizTotalTime) quizTotalTime.textContent = '00:00';
-    } else {
-      quizAudioBox?.classList.add('hidden');
-      quizPassageBox?.classList.remove('hidden');
-      currentReadingPassage = passage;
-      if (quizPassageTitle) quizPassageTitle.textContent = passage?.title || 'Matn';
-      if (quizPassageLevel) quizPassageLevel.textContent = passage?.level || 'A1';
-      
-      const pFileUrl = passage?.url || passage?.fileUrl || passage?.audioUrl;
-      if (passage?.content && passage.content.trim()) {
-        if (quizPassageText) quizPassageText.textContent = passage.content;
-      } else if (pFileUrl && (pFileUrl.endsWith('.txt') || pFileUrl.endsWith('.rtf'))) {
-        if (quizPassageText) quizPassageText.textContent = '⏳ Matn yuklanmoqda...';
-        fetch(pFileUrl)
-          .then(res => res.text())
-          .then(txt => {
-            if (passage) passage.content = txt;
-            if (quizPassageText) quizPassageText.textContent = txt;
-          })
-          .catch(() => {
-            if (quizPassageText) quizPassageText.textContent = passage?.title || 'Matn';
-          });
-      } else {
-        if (quizPassageText) quizPassageText.textContent = passage?.title ? `📄 ${passage.title}` : 'Matn mavjud';
-      }
-    }
-
-    // Savol matni
-    if (quizQLabel) quizQLabel.textContent = `${index + 1}-savol:`;
-    if (quizQText) quizQText.textContent = q.questionText;
-
-    // Variantlar (A, B, C, D)
-    if (quizOptionsList) {
-      const options = [
-        { letter: 'A', text: q.optionA },
-        { letter: 'B', text: q.optionB },
-        { letter: 'C', text: q.optionC },
-        { letter: 'D', text: q.optionD }
-      ].filter(o => o.text && o.text.trim().length > 0);
-
-      const selectedOpt = userQuizAnswers[q.id];
-      quizOptionsList.innerHTML = options.map(opt => `
-        <button type="button" class="quiz-option-btn ${selectedOpt === opt.letter ? 'selected' : ''}" data-letter="${opt.letter}">
-          <span class="quiz-opt-letter">${opt.letter}</span>
-          <span class="quiz-opt-text">${opt.text}</span>
-        </button>
-      `).join('');
-
-      quizOptionsList.querySelectorAll('.quiz-option-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          triggerHaptic('light');
-          const chosenLetter = btn.getAttribute('data-letter');
-          userQuizAnswers[q.id] = chosenLetter;
-
-          quizOptionsList.querySelectorAll('.quiz-option-btn').forEach(b => b.classList.remove('selected'));
-          btn.classList.add('selected');
-        });
-      });
-    }
-
-    // Tugmalar holati
-    if (btnQuizPrev) btnQuizPrev.disabled = (index === 0);
-    if (btnQuizNextText) {
-      btnQuizNextText.textContent = (index === totalQ - 1) ? 'Testni yakunlash 🏁' : 'Keyingi ➔';
-    }
-  }
-
-  // Oldingi savol
-  btnQuizPrev?.addEventListener('click', () => {
-    if (currentQuizQIndex > 0) {
-      triggerHaptic('light');
-      currentQuizQIndex--;
-      renderQuizQuestion(currentQuizQIndex);
-    }
-  });
-
-  // Keyingi savol yoki yakunlash
-  btnQuizNext?.addEventListener('click', () => {
-    if (!activeQuizTest) return;
-    const totalQ = activeQuizTest.questions.length;
-
-    triggerHaptic('medium');
-    if (currentQuizQIndex < totalQ - 1) {
-      currentQuizQIndex++;
-      renderQuizQuestion(currentQuizQIndex);
-    } else {
-      submitPlacementTest();
-    }
-  });
-
-  // Test javoblarini topshirish
-  async function submitPlacementTest() {
-    stopQuizAudio();
-    quizTestBody?.classList.add('hidden');
-    quizLoadingView?.classList.remove('hidden');
-    if (quizLoadingMsg) quizLoadingMsg.textContent = 'Javoblaringiz tekshirilmoqda va darajangiz hisoblanmoqda...';
-
-    const submitPayload = {
-      testId: activeQuizTest.testId,
-      answers: Object.entries(userQuizAnswers).map(([qid, optLetter]) => {
-        const optMap = { 'A': 0, 'B': 1, 'C': 2, 'D': 3 };
-        return {
-          questionId: parseInt(qid, 10),
-          selectedOption: optMap[optLetter] !== undefined ? optMap[optLetter] : 0
-        };
-      })
-    };
-
-    try {
-      const headers = { 'Content-Type': 'application/json' };
-      if (tg?.initData) headers['X-Telegram-Init-Data'] = tg.initData;
-
-      const res = await fetch('/api/quiz/submit', {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify(submitPayload)
-      });
-
-      if (res.ok) {
-        const result = await res.json();
-        quizLoadingView?.classList.add('hidden');
-        quizResultView?.classList.remove('hidden');
-
-        // Natija ma'lumotlarini to'ldirish
-        const resLevel = document.getElementById('quiz-res-level');
-        const resDesc = document.getElementById('quiz-res-desc');
-        const resCorrect = document.getElementById('quiz-res-correct');
-        const resScore = document.getElementById('quiz-res-score');
-        const resBonus = document.getElementById('quiz-res-bonus');
-
-        if (resLevel) resLevel.textContent = result.assignedLevel;
-        if (resDesc) resDesc.textContent = result.assignedLevelDescription || 
-          (result.assignedLevel === 'B2' ? 'Yuqori daraja' : 
-           result.assignedLevel === 'B1' ? 'Mustaqil o‘rta daraja' : 
-           result.assignedLevel === 'A2' ? 'Boshlang‘ich-mustaqil daraja' : 'Boshlang‘ich daraja');
-
-        const totalQ = result.totalQuestions || result.totalQuestionsCount || (activeQuizTest?.questions?.length) || 20;
-        if (resCorrect) resCorrect.textContent = `${result.correctAnswersCount} / ${totalQ}`;
-        if (resScore) resScore.textContent = `+${result.scoreEarned} ball`;
-
-        const bonus = result.bonusPoints !== undefined ? result.bonusPoints : 
-          (result.assignedLevel === 'B2' ? 20 : result.assignedLevel === 'B1' ? 10 : 0);
-        if (resBonus) resBonus.textContent = `+${bonus} ball`;
-
-        // Profil header elementlarini yangilash
-        const statScore = document.getElementById('stat-score');
-        const statLevel = document.getElementById('stat-level');
-        const statStreak = document.getElementById('stat-streak');
-
-        if (result.userStats) {
-          if (statScore) {
-            statScore.textContent = result.userStats.score;
-            document.getElementById('quiz-impact-score').textContent = result.userStats.score;
-          }
-          if (statLevel) {
-            statLevel.textContent = result.userStats.level;
-            document.getElementById('quiz-impact-level').textContent = result.userStats.level;
-          }
-          if (statStreak) {
-            const streakText = `${result.userStats.streakDays || 1} kun`;
-            statStreak.textContent = streakText;
-            document.getElementById('quiz-impact-streak').textContent = streakText;
-          }
-        } else {
-          if (statScore) {
-            const prevScore = parseInt(statScore.textContent, 10) || 0;
-            const newScore = prevScore + result.scoreEarned;
-            statScore.textContent = newScore;
-            document.getElementById('quiz-impact-score').textContent = newScore;
-          }
-          if (statLevel) {
-            statLevel.textContent = result.assignedLevel;
-            document.getElementById('quiz-impact-level').textContent = result.assignedLevel;
-          }
-          if (statStreak) {
-            const currentStreakStr = statStreak.textContent || '1';
-            const streakNum = parseInt(currentStreakStr, 10) || 1;
-            const streakText = (streakNum > 0 ? streakNum : 1) + ' kun';
-            statStreak.textContent = streakText;
-            document.getElementById('quiz-impact-streak').textContent = streakText;
-          }
-        }
-
-        triggerHaptic('success');
-        loadUserProfile();
-        loadLeaderboard();
-      } else {
-        const errJson = await res.json().catch(() => ({}));
-        notify(`⚠️ Xatolik: ${errJson.message || 'Test natijasini qabul qilib bo‘lmadi'}`);
-        quizLoadingView?.classList.add('hidden');
-        quizTestBody?.classList.remove('hidden');
-      }
-    } catch (err) {
-      console.error('Test javoblarini topshirishda xatolik:', err);
-      notify('❌ Server bilan bog‘lanishda xatolik yuz berdi.');
-      quizLoadingView?.classList.add('hidden');
-      quizTestBody?.classList.remove('hidden');
-    }
-  }
-
-  btnQuizFinishClose?.addEventListener('click', () => {
-    triggerHaptic('light');
-    closePlacementTestModal();
-  });
-
   // ==========================================
-  // 9. Admin: Testlar va Materiallar Boshqaruvi (Qidiruv & Tahrirlash)
+  // 9. Admin: Materiallar Boshqaruvi (Lesen & Hören)
   // ==========================================
-  let editingQuizQuestionId = null;
   const adminPassageType = document.getElementById('admin-passage-type');
   const btnSavePassage = document.getElementById('btn-save-passage');
-  const btnSaveTest = document.getElementById('btn-save-test');
-  const formQuizTitle = document.getElementById('form-quiz-title');
-  const btnCancelEditQuiz = document.getElementById('btn-cancel-edit-quiz');
-  const inpSearchQuiz = document.getElementById('inp-search-quiz');
-  const btnSearchQuiz = document.getElementById('btn-search-quiz');
+  const btnAdminPassageFilters = document.querySelectorAll('.btn-admin-passage-filter');
+  const inpSearchPassages = document.getElementById('inp-search-passages');
+  const btnSearchPassages = document.getElementById('btn-search-passages');
+  const adminPassagesList = document.getElementById('admin-passages-list');
+  const adminPassagesCount = document.getElementById('admin-passages-count');
+  let allAdminPassages = [];
+  let currentAdminPassageFilter = 'ALL';
 
   // Unified File Dropzone (Drag & Drop + Fayl tanlash)
   const adminFileDropzone = document.getElementById('admin-file-dropzone');
@@ -2595,195 +2152,110 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Admin materiallar (passages) ro'yxatini dropdown ga yuklash
+  // Admin materiallar (Lesen / Hören) ro'yxatini yuklash va boshqarish
   async function loadAdminPassages() {
-    const selEl = document.getElementById('admin-sel-passage');
-    if (!selEl) return;
+    if (!adminPassagesList) return;
+    adminPassagesList.innerHTML = '<div class="empty-state-text">⏳ Materiallar yuklanmoqda...</div>';
 
     try {
       const res = await fetch('/api/quiz/passages');
       if (res.ok) {
-        const passages = await res.json();
-        selEl.innerHTML = '<option value="">Matn / Audioni tanlang...</option>' + 
-          passages.map(p => `
-            <option value="${p.id}">${p.type === 1 || p.type === 'Reading' ? '📖' : '🎧'} ${escapeHtml(p.title)} (${p.level})</option>
-          `).join('');
+        allAdminPassages = await res.json();
+        renderAdminPassages();
+      } else {
+        adminPassagesList.innerHTML = '<div class="empty-state-text">Materiallarni yuklab bo‘lmadi.</div>';
       }
     } catch (err) {
       console.warn('Admin passages yuklashda xatolik:', err);
+      adminPassagesList.innerHTML = '<div class="empty-state-text">Server bilan bog‘lanishda xatolik yuz berdi.</div>';
     }
   }
 
-  // Admin savollar ro'yxatini yuklash (Qidiruv bilan)
-  async function loadAdminQuizQuestions(searchQuery = '') {
-    const listEl = document.getElementById('admin-quiz-list');
-    const countEl = document.getElementById('admin-quiz-count');
-    if (!listEl) return;
+  function renderAdminPassages() {
+    if (!adminPassagesList) return;
+    const query = (inpSearchPassages?.value || '').trim().toLowerCase();
 
+    const filtered = allAdminPassages.filter(p => {
+      const isListening = p.type === 2 || p.type === 'Listening';
+      const pType = isListening ? 'Listening' : 'Reading';
+      const matchType = currentAdminPassageFilter === 'ALL' || pType === currentAdminPassageFilter;
+      const matchQuery = !query || (p.title && p.title.toLowerCase().includes(query));
+      return matchType && matchQuery;
+    });
+
+    if (adminPassagesCount) adminPassagesCount.textContent = `${filtered.length} ta`;
+
+    if (filtered.length === 0) {
+      adminPassagesList.innerHTML = '<div class="empty-state-text">Hozircha materiallar topilmadi.</div>';
+      return;
+    }
+
+    adminPassagesList.innerHTML = '';
+    filtered.forEach(p => {
+      const isListening = p.type === 2 || p.type === 'Listening';
+      const item = document.createElement('div');
+      item.className = 'crud-item';
+      item.innerHTML = `
+        <div class="crud-item-info">
+          <strong>${isListening ? '🎧' : '📖'} ${escapeHtml(p.title)}</strong>
+          <span>${isListening ? 'Hören (Audio)' : 'Lesen (Matn)'} • ${escapeHtml(p.level || 'A1')}</span>
+        </div>
+        <div class="crud-actions">
+          <button type="button" class="action-btn-sm btn-delete" title="O‘chirish">🗑</button>
+        </div>
+      `;
+
+      item.querySelector('.btn-delete')?.addEventListener('click', async () => {
+        if (!confirm(`"${p.title}" materialini o‘chirishni tasdiqlaysizmi?`)) return;
+        triggerHaptic('medium');
+        await deleteAdminPassage(p.id);
+      });
+
+      adminPassagesList.appendChild(item);
+    });
+  }
+
+  async function deleteAdminPassage(id) {
     try {
-      const url = searchQuery 
-        ? `/api/quiz/admin/questions?search=${encodeURIComponent(searchQuery)}`
-        : '/api/quiz/admin/questions';
+      const headers = {};
+      if (tg?.initData) headers['X-Telegram-Init-Data'] = tg.initData;
 
-      const res = await fetch(url);
+      const res = await fetch(`/api/quiz/passages/${id}`, {
+        method: 'DELETE',
+        headers: headers
+      });
+
       if (res.ok) {
-        const questions = await res.json();
-        if (countEl) countEl.textContent = `${questions.length} ta`;
-
-        if (questions.length === 0) {
-          listEl.innerHTML = '<div class="empty-state-text">Hozircha savollar topilmadi.</div>';
-          return;
-        }
-
-        const optLetters = ['A', 'B', 'C', 'D'];
-
-        listEl.innerHTML = '';
-        questions.forEach((q, idx) => {
-          const item = document.createElement('div');
-          item.className = 'crud-item';
-          item.id = `admin-quiz-item-${q.id}`;
-          if (editingQuizQuestionId === q.id) {
-            item.classList.add('is-editing');
-          }
-
-          const correctLetter = optLetters[q.correctOption] !== undefined ? optLetters[q.correctOption] : q.correctOption;
-          const displayLevel = q.level || q.passageLevel || 'A1';
-          const isReading = q.passageType === 1 || q.passageType === 'Reading';
-
-          item.innerHTML = `
-            <div class="crud-item-info">
-              <strong>${idx + 1}. ${escapeHtml(q.questionText)}</strong>
-              <span>${isReading ? '📖' : '🎧'} ${escapeHtml(q.passageTitle)} • ${escapeHtml(displayLevel)}</span>
-              <small>To'g'ri javob: ${correctLetter} • Variantlar: A, B${q.optionC ? ', C' : ''}${q.optionD ? ', D' : ''}</small>
-            </div>
-            <div class="crud-actions">
-              <button class="action-btn-sm btn-delete" data-qid="${q.id}" title="O‘chirish">🗑</button>
-            </div>
-          `;
-
-          // Savol ustiga bosganda tahrirlash (Edit) rejimiga o'tish
-          item.addEventListener('click', (e) => {
-            if (e.target.closest('.btn-delete')) return;
-            startEditQuizQuestion(q, item);
-          });
-
-          // O'chirish
-          item.querySelector('.btn-delete')?.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            if (!confirm('Ushbu savolni o‘chirishni tasdiqlaysizmi?')) return;
-            triggerHaptic('medium');
-            await deleteAdminQuizQuestion(q.id);
-          });
-
-          listEl.appendChild(item);
-        });
+        notify('🗑 Material muvaffaqiyatli o‘chirildi!');
+        loadAdminPassages();
+      } else {
+        notify('❌ Materialni o‘chirib bo‘lmadi.');
       }
     } catch (err) {
-      console.warn('Admin savollarni yuklashda xatolik:', err);
+      notify('❌ Server bilan bog‘lanishda xatolik yuz berdi.');
     }
   }
 
-  // Tahrirlash rejimini boshlash
-  function startEditQuizQuestion(q, itemElement) {
-    triggerHaptic('medium');
-    editingQuizQuestionId = q.id;
-
-    // Formaga mavjud qiymatlarni to'ldirish
-    const selPassage = document.getElementById('admin-sel-passage');
-    if (selPassage && q.passageId) {
-      selPassage.value = q.passageId;
-    }
-    const inpQText = document.getElementById('inp-test-question');
-    if (inpQText) inpQText.value = q.questionText || '';
-
-    const inpOpt0 = document.getElementById('inp-test-opt0');
-    if (inpOpt0) inpOpt0.value = q.optionA || '';
-
-    const inpOpt1 = document.getElementById('inp-test-opt1');
-    if (inpOpt1) inpOpt1.value = q.optionB || '';
-
-    const inpOpt2 = document.getElementById('inp-test-opt2');
-    if (inpOpt2) inpOpt2.value = q.optionC || '';
-
-    const inpOpt3 = document.getElementById('inp-test-opt3');
-    if (inpOpt3) inpOpt3.value = q.optionD || '';
-
-    // To'g'ri javob radio tugmasini belgilash
-    const optLetters = ['A', 'B', 'C', 'D'];
-    let correctLetter = 'A';
-    if (typeof q.correctOption === 'number') {
-      correctLetter = optLetters[q.correctOption] || 'A';
-    } else if (typeof q.correctOption === 'string') {
-      if (optLetters.includes(q.correctOption.toUpperCase())) {
-        correctLetter = q.correctOption.toUpperCase();
-      } else {
-        const parsedIdx = parseInt(q.correctOption, 10);
-        correctLetter = optLetters[parsedIdx] || 'A';
-      }
-    }
-    const targetRadio = document.querySelector(`input[name="admin_correct_opt"][value="${correctLetter}"]`);
-    if (targetRadio) targetRadio.checked = true;
-
-    // Forma sarlavhasi va tugmasini yangilash
-    if (formQuizTitle) formQuizTitle.textContent = `✏️ Savolni tahrirlash (#${q.id})`;
-    if (btnSaveTest) btnSaveTest.innerHTML = '💾 O‘zgarishlarni saqlash';
-    btnCancelEditQuiz?.classList.remove('hidden');
-
-    // Ro'yxatdagi kartochkani belgilash
-    document.querySelectorAll('#admin-quiz-list .crud-item').forEach(el => el.classList.remove('is-editing'));
-    itemElement?.classList.add('is-editing');
-
-    // Formaga siljitish
-    document.getElementById('admin-quiz-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  // Tahrirlashni bekor qilish
-  function cancelEditQuizQuestion() {
-    editingQuizQuestionId = null;
-
-    const inpQText = document.getElementById('inp-test-question');
-    if (inpQText) inpQText.value = '';
-
-    const inpOpt0 = document.getElementById('inp-test-opt0');
-    if (inpOpt0) inpOpt0.value = '';
-
-    const inpOpt1 = document.getElementById('inp-test-opt1');
-    if (inpOpt1) inpOpt1.value = '';
-
-    const inpOpt2 = document.getElementById('inp-test-opt2');
-    if (inpOpt2) inpOpt2.value = '';
-
-    const inpOpt3 = document.getElementById('inp-test-opt3');
-    if (inpOpt3) inpOpt3.value = '';
-
-    const defaultRadio = document.querySelector('input[name="admin_correct_opt"][value="A"]');
-    if (defaultRadio) defaultRadio.checked = true;
-
-    if (formQuizTitle) formQuizTitle.textContent = '➕ Yangi test savoli qo‘shish';
-    if (btnSaveTest) btnSaveTest.innerHTML = '💾 Savolni saqlash';
-    btnCancelEditQuiz?.classList.add('hidden');
-
-    document.querySelectorAll('#admin-quiz-list .crud-item').forEach(el => el.classList.remove('is-editing'));
-  }
-
-  btnCancelEditQuiz?.addEventListener('click', () => {
-    triggerHaptic('light');
-    cancelEditQuizQuestion();
+  btnAdminPassageFilters.forEach(btn => {
+    btn.addEventListener('click', () => {
+      triggerHaptic('light');
+      btnAdminPassageFilters.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentAdminPassageFilter = btn.getAttribute('data-type') || 'ALL';
+      renderAdminPassages();
+    });
   });
 
-  // Qidiruv tugmasi va Enter orqali testlarni qidirish
-  btnSearchQuiz?.addEventListener('click', () => {
+  btnSearchPassages?.addEventListener('click', () => {
     triggerHaptic('light');
-    const query = inpSearchQuiz?.value.trim() || '';
-    loadAdminQuizQuestions(query);
+    renderAdminPassages();
   });
 
-  inpSearchQuiz?.addEventListener('keydown', (e) => {
+  inpSearchPassages?.addEventListener('input', renderAdminPassages);
+  inpSearchPassages?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      triggerHaptic('light');
-      const query = inpSearchQuiz?.value.trim() || '';
-      loadAdminQuizQuestions(query);
+      renderAdminPassages();
     }
   });
 
@@ -2895,125 +2367,6 @@ document.addEventListener('DOMContentLoaded', () => {
       btnSavePassage.innerHTML = origBtnText;
     }
   });
-
-  // Admin savolni saqlash (Yangi qo'shish yoki Mavjudini yangilash)
-  btnSaveTest?.addEventListener('click', async () => {
-    const passageId = document.getElementById('admin-sel-passage')?.value;
-    const questionText = document.getElementById('inp-test-question')?.value.trim();
-    const optionA = document.getElementById('inp-test-opt0')?.value.trim();
-    const optionB = document.getElementById('inp-test-opt1')?.value.trim();
-    const optionC = document.getElementById('inp-test-opt2')?.value.trim() || null;
-    const optionD = document.getElementById('inp-test-opt3')?.value.trim() || null;
-    const correctOptionRadio = document.querySelector('input[name="admin_correct_opt"]:checked');
-    const optMap = { 'A': 0, 'B': 1, 'C': 2, 'D': 3, '0': 0, '1': 1, '2': 2, '3': 3 };
-    const rawVal = correctOptionRadio ? correctOptionRadio.value : 'A';
-    const correctOption = optMap[rawVal] !== undefined ? optMap[rawVal] : 0;
-
-    if (!passageId) {
-      notify('⚠️ Iltimos, tegishli Matn yoki Audioni tanlang!');
-      return;
-    }
-
-    if (!questionText) {
-      notify('⚠️ Savol matni kiritilishi shart!');
-      return;
-    }
-
-    if (!optionA || !optionB) {
-      notify('⚠️ Kamida A va B variantlari kiritilishi shart!');
-      return;
-    }
-
-    triggerHaptic('heavy');
-    const origBtnText = btnSaveTest.innerHTML;
-    btnSaveTest.disabled = true;
-    btnSaveTest.innerHTML = '⏳ Saqlanmoqda...';
-
-    const payload = {
-      passageId: parseInt(passageId, 10),
-      questionText: questionText,
-      optionA: optionA,
-      optionB: optionB,
-      optionC: optionC,
-      optionD: optionD,
-      correctOption: correctOption,
-      orderIndex: 0
-    };
-
-    try {
-      const headers = { 'Content-Type': 'application/json' };
-      if (tg?.initData) headers['X-Telegram-Init-Data'] = tg.initData;
-
-      if (editingQuizQuestionId) {
-        // PUT /api/quiz/questions/{id} (Tahrirlash)
-        const res = await fetch(`/api/quiz/questions/${editingQuizQuestionId}`, {
-          method: 'PUT',
-          headers: headers,
-          body: JSON.stringify(payload)
-        });
-
-        if (res.ok) {
-          notify('✅ Savol muvaffaqiyatli yangilandi!');
-          cancelEditQuizQuestion();
-          loadAdminQuizQuestions(inpSearchQuiz?.value.trim() || '');
-        } else {
-          const err = await res.json().catch(() => ({}));
-          notify(`⚠️ Xatolik: ${err.message || 'Savolni yangilab bo‘lmadi'}`);
-        }
-      } else {
-        // POST /api/quiz/questions (Yangi qo'shish)
-        const res = await fetch('/api/quiz/questions', {
-          method: 'POST',
-          headers: headers,
-          body: JSON.stringify(payload)
-        });
-
-        if (res.ok) {
-          notify('✅ Savol muvaffaqiyatli saqlandi!');
-          document.getElementById('inp-test-question').value = '';
-          document.getElementById('inp-test-opt0').value = '';
-          document.getElementById('inp-test-opt1').value = '';
-          if (document.getElementById('inp-test-opt2')) document.getElementById('inp-test-opt2').value = '';
-          if (document.getElementById('inp-test-opt3')) document.getElementById('inp-test-opt3').value = '';
-
-          loadAdminQuizQuestions(inpSearchQuiz?.value.trim() || '');
-        } else {
-          const err = await res.json().catch(() => ({}));
-          notify(`⚠️ Xatolik: ${err.message || 'Savolni saqlab bo‘lmadi'}`);
-        }
-      }
-    } catch (err) {
-      notify('❌ Server bilan bog‘lanishda xatolik yuz berdi.');
-    } finally {
-      btnSaveTest.disabled = false;
-      btnSaveTest.innerHTML = origBtnText;
-    }
-  });
-
-  // Admin savolni o'chirish
-  async function deleteAdminQuizQuestion(id) {
-    try {
-      const headers = {};
-      if (tg?.initData) headers['X-Telegram-Init-Data'] = tg.initData;
-
-      const res = await fetch(`/api/quiz/questions/${id}`, {
-        method: 'DELETE',
-        headers: headers
-      });
-
-      if (res.ok) {
-        notify('🗑 Savol muvaffaqiyatli o‘chirildi!');
-        if (editingQuizQuestionId === id) {
-          cancelEditQuizQuestion();
-        }
-        loadAdminQuizQuestions(inpSearchQuiz?.value.trim() || '');
-      } else {
-        notify('❌ Savolni o‘chirib bo‘lmadi.');
-      }
-    } catch (err) {
-      notify('❌ Server bilan bog‘lanishda xatolik yuz berdi.');
-    }
-  }
 
   // ==========================================
   // KURSLAR BO'LIMI, HLS/RANGE VIDEO PLEYER & ADMIN

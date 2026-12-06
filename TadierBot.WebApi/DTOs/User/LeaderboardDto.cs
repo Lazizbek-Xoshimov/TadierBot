@@ -7,7 +7,6 @@ public class LeaderboardUserDto
     public string FullName { get; set; } = string.Empty;
     public string? Username { get; set; }
     public int Score { get; set; }
-    public int TestsCount { get; set; }
     public string Level { get; set; } = "A1";
     public bool IsCurrentUser { get; set; }
 }

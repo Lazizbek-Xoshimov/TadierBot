@@ -1,7 +1,6 @@
 using TadierBot.WebApi.DTOs.Quiz;
 using TadierBot.WebApi.Models;
 using TadierBot.WebApi.Repositories;
-using TadierBot.WebApi.Services.Concrete;
 using TadierBot.WebApi.Services.Storage;
 using Telegram.Bot;
 using Telegram.Bot.Types;
@@ -12,204 +11,24 @@ namespace TadierBot.WebApi.Services;
 public class QuizService : IQuizService
 {
     private readonly IQuizRepository _quizRepository;
-    private readonly IUserService _userService;
     private readonly ITelegramBotClient _botClient;
     private readonly IFileStorageService _fileStorageService;
     private readonly ILogger<QuizService> _logger;
 
     public QuizService(
         IQuizRepository quizRepository,
-        IUserService userService,
         ITelegramBotClient botClient,
         IFileStorageService fileStorageService,
         ILogger<QuizService> logger)
     {
         _quizRepository = quizRepository;
-        _userService = userService;
         _botClient = botClient;
         _fileStorageService = fileStorageService;
         _logger = logger;
     }
 
     // ==========================================
-    // 1. Foydalanuvchi: 20 talik Daraja testi
-    // ==========================================
-
-    public async Task<QuizTestResponse> GetPlacementTestAsync()
-    {
-        var response = new QuizTestResponse();
-
-        // A. 10 ta Reading savollarini yig'ish
-        var readingPassages = await AssemblePassagesForTestAsync("Reading", targetCount: 10);
-        response.ReadingPassages = readingPassages;
-        response.TotalReadingQuestions = readingPassages.Sum(p => p.Questions.Count);
-
-        // B. 10 ta Listening savollarini yig'ish
-        var listeningPassages = await AssemblePassagesForTestAsync("Listening", targetCount: 10);
-        response.ListeningPassages = listeningPassages;
-        response.TotalListeningQuestions = listeningPassages.Sum(p => p.Questions.Count);
-
-        response.TotalQuestions = response.TotalReadingQuestions + response.TotalListeningQuestions;
-        return response;
-    }
-
-    private async Task<List<QuizPassageDto>> AssemblePassagesForTestAsync(string type, int targetCount)
-    {
-        var passages = (await _quizRepository.GetAllPassagesAsync(type)).ToList();
-        if (passages.Count == 0) return new List<QuizPassageDto>();
-
-        var passageIds = passages.Select(p => p.Id);
-        var allQuestions = (await _quizRepository.GetQuestionsByPassageIdsAsync(passageIds)).ToList();
-        if (allQuestions.Count == 0) return new List<QuizPassageDto>();
-
-        // Savollarni tegishli passage'lar bo'yicha guruhlash va har safar tasodifiy (random) aralashtirish
-        var questionsByPassage = allQuestions
-            .GroupBy(q => q.PassageId)
-            .ToDictionary(g => g.Key, g => g.OrderBy(_ => Guid.NewGuid()).ToList());
-
-        // Faqat ichida savoli bor passage'larni olish va randomlashtirish
-        var validPassages = passages
-            .Where(p => questionsByPassage.ContainsKey(p.Id) && questionsByPassage[p.Id].Count > 0)
-            .OrderBy(_ => Guid.NewGuid())
-            .ToList();
-
-        if (validPassages.Count == 0) return new List<QuizPassageDto>();
-
-        // Har bir passage uchun tanlangan savollar ro'yxati
-        var selectedQuestionsByPassage = validPassages.ToDictionary(p => p.Id, _ => new List<QuizQuestion>());
-        int collectedQuestions = 0;
-
-        // Barcha matnlardan navbatma-navbat (aylanma / random tartibda) savollarni yig'amiz
-        while (collectedQuestions < targetCount)
-        {
-            bool anyAddedInThisRound = false;
-
-            foreach (var passage in validPassages.OrderBy(_ => Guid.NewGuid()))
-            {
-                if (collectedQuestions >= targetCount) break;
-
-                var availQuestions = questionsByPassage[passage.Id];
-                if (availQuestions.Count > 0)
-                {
-                    var q = availQuestions[0];
-                    availQuestions.RemoveAt(0);
-
-                    selectedQuestionsByPassage[passage.Id].Add(q);
-                    collectedQuestions++;
-                    anyAddedInThisRound = true;
-                }
-            }
-
-            if (!anyAddedInThisRound) break;
-        }
-
-        var selectedDtos = new List<QuizPassageDto>();
-
-        foreach (var passage in validPassages)
-        {
-            var pQuestions = selectedQuestionsByPassage[passage.Id];
-            if (pQuestions.Count > 0)
-            {
-                bool isReading = string.Equals(passage.Type, "Reading", StringComparison.OrdinalIgnoreCase);
-                string? rawFileUrl = passage.FileUrl ?? passage.Url ?? passage.AudioUrl;
-
-                selectedDtos.Add(new QuizPassageDto
-                {
-                    Id = passage.Id,
-                    Type = passage.Type,
-                    Title = passage.Title,
-                    Content = passage.Content,
-                    FileUrl = _fileStorageService.ResolveReadUrl(rawFileUrl, inlineDocument: isReading),
-                    Level = passage.Level,
-                    Questions = pQuestions.Select(q => new QuizQuestionDto
-                    {
-                        Id = q.Id,
-                        PassageId = q.PassageId,
-                        QuestionText = q.QuestionText,
-                        OptionA = q.OptionA,
-                        OptionB = q.OptionB,
-                        OptionC = q.OptionC,
-                        OptionD = q.OptionD,
-                        OrderIndex = q.OrderIndex
-                    }).ToList()
-                });
-            }
-        }
-
-        return selectedDtos;
-    }
-
-    public async Task<QuizResultResponse> SubmitPlacementTestAsync(long telegramId, QuizSubmitRequest request)
-    {
-        var questionIds = request.Answers.Select(a => a.QuestionId).Distinct().ToList();
-        var correctAnswersMap = await _quizRepository.GetCorrectAnswersByIdsAsync(questionIds);
-
-        int correctCount = 0;
-        foreach (var answer in request.Answers)
-        {
-            if (correctAnswersMap.TryGetValue(answer.QuestionId, out int correctOpt) &&
-                answer.SelectedOption == correctOpt)
-            {
-                correctCount++;
-            }
-        }
-
-        int totalQuestions = request.Answers.Count > 0 ? request.Answers.Count : 20;
-        double percentage = Math.Round((double)correctCount / totalQuestions * 100, 1);
-
-        // Darajani va beriladigan ballni hisoblash (Goethe/CEFR mezonlari)
-        string assignedLevel;
-        int earnedScore;
-
-        if (correctCount >= 17)
-        {
-            assignedLevel = "B2";
-            earnedScore = (correctCount * 5) + 20; // Bonus bilan
-        }
-        else if (correctCount >= 12)
-        {
-            assignedLevel = "B1";
-            earnedScore = (correctCount * 5) + 10; // Bonus bilan
-        }
-        else if (correctCount >= 7)
-        {
-            assignedLevel = "A2";
-            earnedScore = correctCount * 5;
-        }
-        else
-        {
-            assignedLevel = "A1";
-            earnedScore = correctCount * 5;
-        }
-
-        // Foydalanuvchi profiliga yangi daraja va ballni saqlash
-        var userStats = await _userService.SetPlacementTestResultAsync(telegramId, assignedLevel, earnedScore);
-
-        // Natijani tarix jadvaliga yozish
-        var attempt = new UserQuizAttempt
-        {
-            TelegramId = telegramId,
-            CorrectAnswersCount = correctCount,
-            TotalQuestionsCount = totalQuestions,
-            ScoreEarned = earnedScore,
-            AssignedLevel = assignedLevel,
-            CompletedAt = DateTime.UtcNow
-        };
-        await _quizRepository.AddAttemptAsync(attempt);
-
-        return new QuizResultResponse
-        {
-            TotalQuestions = totalQuestions,
-            CorrectAnswersCount = correctCount,
-            Percentage = percentage,
-            AssignedLevel = assignedLevel,
-            ScoreEarned = earnedScore,
-            UserStats = userStats
-        };
-    }
-
-    // ==========================================
-    // 2. Admin: Matn va Audio materiallar
+    // 1. Admin va Foydalanuvchi: Matn va Audio materiallar
     // ==========================================
 
     public async Task<QuizPassage> CreatePassageAsync(QuizPassageCreateRequest request)
@@ -249,58 +68,7 @@ public class QuizService : IQuizService
     }
 
     // ==========================================
-    // 3. Admin: Savollar (QuizQuestions)
-    // ==========================================
-
-    public async Task<QuizQuestion> CreateQuestionAsync(QuizQuestionCreateRequest request)
-    {
-        var question = new QuizQuestion
-        {
-            PassageId = request.PassageId,
-            QuestionText = request.QuestionText.Trim(),
-            OptionA = request.OptionA.Trim(),
-            OptionB = request.OptionB.Trim(),
-            OptionC = string.IsNullOrWhiteSpace(request.OptionC) ? null : request.OptionC.Trim(),
-            OptionD = string.IsNullOrWhiteSpace(request.OptionD) ? null : request.OptionD.Trim(),
-            CorrectOption = request.CorrectOption,
-            OrderIndex = request.OrderIndex,
-            CreatedAt = DateTime.UtcNow
-        };
-
-        question.Id = await _quizRepository.AddQuestionAsync(question);
-        return question;
-    }
-
-    public async Task<IEnumerable<QuizAdminQuestionDto>> GetAllAdminQuestionsAsync(string? search = null, string? level = null, string? type = null)
-    {
-        return await _quizRepository.GetAllAdminQuestionsAsync(search?.Trim(), level, type);
-    }
-
-    public async Task<bool> UpdateQuestionAsync(int id, QuizQuestionCreateRequest request)
-    {
-        var existing = await _quizRepository.GetQuestionByIdAsync(id);
-        if (existing == null)
-            return false;
-
-        existing.PassageId = request.PassageId;
-        existing.QuestionText = request.QuestionText.Trim();
-        existing.OptionA = request.OptionA.Trim();
-        existing.OptionB = request.OptionB.Trim();
-        existing.OptionC = string.IsNullOrWhiteSpace(request.OptionC) ? null : request.OptionC.Trim();
-        existing.OptionD = string.IsNullOrWhiteSpace(request.OptionD) ? null : request.OptionD.Trim();
-        existing.CorrectOption = request.CorrectOption;
-        existing.OrderIndex = request.OrderIndex;
-
-        return await _quizRepository.UpdateQuestionAsync(existing);
-    }
-
-    public async Task<bool> DeleteQuestionAsync(int id)
-    {
-        return await _quizRepository.DeleteQuestionAsync(id);
-    }
-
-    // ==========================================
-    // 4. Audio va matn fayllarni S3 fayl serveriga saqlash
+    // 2. Audio va matn fayllarni S3 fayl serveriga saqlash
     // ==========================================
 
     public async Task<string> SaveAudioFileAsync(IFormFile file)

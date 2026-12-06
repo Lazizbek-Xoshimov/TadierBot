@@ -637,7 +637,7 @@ body {
 
 .profile-stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   background: rgba(0, 0, 0, 0.12);
   border-radius: var(--radius-md);
@@ -2425,6 +2425,61 @@ input[type="time"] {
 /* ==========================================================================
    KURSLAR BO'LIMI & VIDEO PLEYER
    ========================================================================== */
+.courses-top-bar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.courses-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  color: var(--text-color);
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+
+.courses-back-btn:active {
+  transform: scale(0.95);
+}
+
+.courses-back-btn svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.course-active-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  margin: 4px 0 12px;
+}
+
+.course-active-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--button-color);
+  cursor: pointer;
+}
+
+.course-active-row label {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-color);
+  cursor: pointer;
+}
+
 .banner-courses {
   background: linear-gradient(135deg, rgba(46, 166, 255, 0.18), rgba(157, 78, 221, 0.15));
   border-color: rgba(46, 166, 255, 0.35);

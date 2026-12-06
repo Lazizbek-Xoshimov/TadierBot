@@ -254,14 +254,13 @@ public class UserService : IUserService
             }
         }
 
-        var (testsCount, rank) = await _userRepository.GetUserTestStatsAndRankAsync(telegramId, user.Score);
+        int rank = await _userRepository.GetUserRankAsync(user.Score);
 
         return new UserStatsResponse
         {
             StreakDays = streak,
             Score = user.Score,
             Level = user.Level,
-            CompletedTestsCount = testsCount,
             RankPosition = rank
         };
     }
@@ -307,45 +306,6 @@ public class UserService : IUserService
         };
     }
 
-    public async Task<UserStatsResponse> SetPlacementTestResultAsync(long telegramId, string assignedLevel, int earnedScore)
-    {
-        var user = await _userRepository.GetByTelegramIdAsync(telegramId);
-        if (user == null)
-        {
-            return new UserStatsResponse { StreakDays = 1, Score = earnedScore, Level = assignedLevel };
-        }
-
-        int newScore = user.Score + earnedScore;
-        var today = DateTime.UtcNow.Date;
-        int newStreak;
-
-        if (user.LastStreakDate == null)
-        {
-            newStreak = 1;
-        }
-        else if (user.LastStreakDate.Value.Date == today)
-        {
-            newStreak = user.StreakDays;
-        }
-        else if (user.LastStreakDate.Value.Date == today.AddDays(-1))
-        {
-            newStreak = user.StreakDays + 1;
-        }
-        else
-        {
-            newStreak = 1;
-        }
-
-        await _userRepository.UpdateStatsAsync(telegramId, newScore, newStreak, assignedLevel, today);
-
-        return new UserStatsResponse
-        {
-            StreakDays = newStreak,
-            Score = newScore,
-            Level = assignedLevel
-        };
-    }
-
     private static string CalculateLevel(int score)
     {
         return score switch
@@ -375,7 +335,7 @@ public class UserService : IUserService
                 var user = await _userRepository.GetByTelegramIdAsync(currentTelegramId.Value);
                 if (user != null)
                 {
-                    var (testsCount, rank) = await _userRepository.GetUserTestStatsAndRankAsync(currentTelegramId.Value, user.Score);
+                    int rank = await _userRepository.GetUserRankAsync(user.Score);
                     string name = user.FullName ?? string.Empty;
                     if (string.IsNullOrWhiteSpace(name))
                     {
@@ -389,7 +349,6 @@ public class UserService : IUserService
                         FullName = name,
                         Username = user.Username,
                         Score = user.Score,
-                        TestsCount = testsCount,
                         Level = user.Level,
                         IsCurrentUser = true
                     };

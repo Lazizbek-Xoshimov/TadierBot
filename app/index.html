@@ -86,11 +86,11 @@
         </div>
 
         <div class="quick-grid">
-          <div class="grid-card" id="card-open-tests">
-            <div class="grid-icon">🎓</div>
+          <div class="grid-card" id="card-open-courses">
+            <div class="grid-icon">🎬</div>
             <div class="grid-info">
-              <h5>Darajani aniqlash testi</h5>
-              <p>A1 – B2 bilimingizni sinang</p>
+              <h5>Kurslar</h5>
+              <p>A1 – B2 video darslar</p>
             </div>
             <span class="grid-arrow">➔</span>
           </div>
@@ -152,6 +152,13 @@
            TAB 1.5: VIDEO KURSLAR
            ========================================== -->
       <section id="tab-courses" class="tab-pane">
+        <div class="courses-top-bar">
+          <button type="button" class="courses-back-btn" id="btn-courses-back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            <span>Orqaga</span>
+          </button>
+        </div>
+
         <div class="banner-box banner-courses">
           <div class="banner-icon">🎬</div>
           <h3>Video Kurslar</h3>
@@ -263,10 +270,6 @@
 
           <div class="profile-stats-grid">
             <div class="p-stat-box">
-              <span class="p-val" id="prof-stat-tests">0</span>
-              <span class="p-lbl">Testlar</span>
-            </div>
-            <div class="p-stat-box">
               <span class="p-val" id="prof-stat-rank">#—</span>
               <span class="p-lbl">O'rni</span>
             </div>
@@ -282,11 +285,6 @@
         </div>
 
         <div class="profile-menu">
-          <div class="profile-menu-item" id="btn-prof-favorites">
-            <span class="p-menu-icon">⭐</span>
-            <span class="p-menu-title">Saqlangan materiallar</span>
-            <span class="p-menu-arrow">➔</span>
-          </div>
           <div class="profile-menu-item" id="btn-prof-certificates">
             <span class="p-menu-icon">📜</span>
             <span class="p-menu-title">Sertifikatlarim</span>
@@ -314,7 +312,7 @@
         <!-- Admin ichki bo'limlari tanlagichi -->
         <div class="admin-subnav">
           <button class="admin-tab-btn active" data-admin-sec="sec-words">🗂 So'zlar</button>
-          <button class="admin-tab-btn" data-admin-sec="sec-tests">🎓 Testlar</button>
+          <button class="admin-tab-btn" data-admin-sec="sec-tests">📚 Materiallar</button>
           <button class="admin-tab-btn" data-admin-sec="sec-events">🗓 Tadbirlar</button>
           <button class="admin-tab-btn" data-admin-sec="sec-courses">🎬 Kurslar</button>
         </div>
@@ -490,62 +488,23 @@
             </button>
           </div>
 
-          <!-- B. Savol qo'shish -->
-          <div class="crud-form-card" style="margin-top:16px;" id="admin-quiz-form-card">
-            <div class="form-title">
-              <span id="form-quiz-title">➕ Yangi test savoli qo'shish</span>
-              <button type="button" class="btn-cancel-edit hidden" id="btn-cancel-edit-quiz">✕ Bekor qilish</button>
-            </div>
-
-            <div class="form-group">
-              <label for="admin-sel-passage">Tegishli Matn / Audioni tanlang:</label>
-              <select id="admin-sel-passage" class="form-control">
-                <option value="">Matn / Audioni tanlang...</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="inp-test-question">Savol matni</label>
-              <textarea id="inp-test-question" class="form-control" rows="2" placeholder="Ich _____ aus Usbekistan."></textarea>
-            </div>
-
-            <div class="form-group">
-              <label>Variantlar (To'g'ri javobni tanlang):</label>
-              <div class="option-input-row">
-                <input type="radio" name="admin_correct_opt" value="A" checked>
-                <input type="text" id="inp-test-opt0" class="form-control" placeholder="A variant (majburiy)">
-              </div>
-              <div class="option-input-row">
-                <input type="radio" name="admin_correct_opt" value="B">
-                <input type="text" id="inp-test-opt1" class="form-control" placeholder="B variant (majburiy)">
-              </div>
-              <div class="option-input-row">
-                <input type="radio" name="admin_correct_opt" value="C">
-                <input type="text" id="inp-test-opt2" class="form-control" placeholder="C variant (ixtiyoriy)">
-              </div>
-              <div class="option-input-row">
-                <input type="radio" name="admin_correct_opt" value="D">
-                <input type="text" id="inp-test-opt3" class="form-control" placeholder="D variant (ixtiyoriy)">
-              </div>
-            </div>
-
-            <button class="submit-btn btn-blue" id="btn-save-test">
-              💾 Savolni saqlash
-            </button>
-          </div>
-
-          <!-- C. Mavjud savollar ro'yxati -->
+          <!-- B. Yuklangan Matn va Audiolar ro'yxati -->
           <div class="crud-list-card" style="margin-top:16px;">
+            <div class="admin-tabs" style="margin-bottom: 10px;">
+              <button type="button" class="lesen-tab-btn active btn-admin-passage-filter" data-type="ALL">Barchasi</button>
+              <button type="button" class="lesen-tab-btn btn-admin-passage-filter" data-type="Reading">📖 Lesen</button>
+              <button type="button" class="lesen-tab-btn btn-admin-passage-filter" data-type="Listening">🎧 Hören</button>
+            </div>
             <div class="search-bar-row">
-              <input type="text" id="inp-search-quiz" class="form-control" placeholder="🔍 Qidirish (savol matni yoki mavzu bo'yicha)...">
-              <button type="button" class="btn-search-submit" id="btn-search-quiz">Qidiruv</button>
+              <input type="text" id="inp-search-passages" class="form-control" placeholder="🔍 Material nomi bo'yicha qidiruv...">
+              <button type="button" class="btn-search-submit" id="btn-search-passages">Qidiruv</button>
             </div>
-            <div class="crud-list-header">
-              <span>📋 Mavjud test savollari</span>
-              <span class="badge-mini" id="admin-quiz-count">0 ta</span>
+            <div class="list-header">
+              <span>📚 Mavjud matn va audiolar</span>
+              <span class="hint-count" id="admin-passages-count">0 ta</span>
             </div>
-            <div class="crud-list" id="admin-quiz-list">
-              <div class="empty-state-text">Savollar yuklanmoqda...</div>
+            <div class="items-list" id="admin-passages-list">
+              <div class="empty-state-text">Materiallar yuklanmoqda...</div>
             </div>
           </div>
         </div>
@@ -655,9 +614,9 @@
               </div>
             </div>
 
-            <div class="form-group" style="display:flex; align-items:center; gap:8px;">
-              <input type="checkbox" id="inp-course-active" checked style="width:18px; height:18px;">
-              <label for="inp-course-active" style="margin:0; cursor:pointer;">Faol (o'quvchilarga ko'rinsin)</label>
+            <div class="form-group course-active-row">
+              <input type="checkbox" id="inp-course-active" checked>
+              <label for="inp-course-active">Faol (o'quvchilarga ko'rinsin)</label>
             </div>
 
             <button type="button" class="submit-btn btn-emerald" id="btn-save-course">
@@ -789,167 +748,6 @@
       </div>
     </div>
 
-    <!-- Darajani aniqlash testi (Placement Test) Modali -->
-    <div id="quiz-modal" class="trainer-modal hidden">
-      <div class="trainer-backdrop" id="quiz-backdrop"></div>
-      <div class="trainer-sheet quiz-sheet">
-        <!-- Header -->
-        <div class="trainer-header">
-          <div class="trainer-title-wrap">
-            <span class="trainer-icon">🎓</span>
-            <div>
-              <h3 id="quiz-modal-title">Darajani aniqlash testi</h3>
-              <p class="trainer-sub" id="quiz-modal-subtitle">20 ta savol • A1 – B2 daraja</p>
-            </div>
-          </div>
-          <button class="modal-close-btn" id="btn-close-quiz" title="Yopish">✕</button>
-        </div>
-
-        <!-- Content Area (Questions / Test In-Progress) -->
-        <div id="quiz-test-body" class="quiz-body-wrap">
-          <!-- Meta row (Section pill and question counter) -->
-          <div class="quiz-meta-row">
-            <span class="quiz-section-badge" id="quiz-section-badge">1-bo'lim: Lesen (O'qish)</span>
-            <span class="quiz-counter" id="quiz-q-counter">Savol 1 / 20</span>
-          </div>
-
-          <!-- Progress Bar -->
-          <div class="trainer-progress-bar">
-            <div class="progress-fill" id="quiz-progress-fill" style="width: 5%;"></div>
-          </div>
-
-          <!-- Reading Passage Box (Sticky scrollable text) -->
-          <div id="quiz-passage-box" class="quiz-passage-box hidden">
-            <div class="quiz-passage-header">
-              <div class="quiz-passage-head-left">
-                <span class="quiz-passage-icon">📄</span>
-                <strong id="quiz-passage-title">Matn mavzusi</strong>
-                <span class="quiz-passage-badge" id="quiz-passage-level">A1</span>
-              </div>
-              <button type="button" class="btn-read-full" id="btn-quiz-read-full">
-                <span>📖 To'liq o'qish</span>
-              </button>
-            </div>
-            <div class="quiz-passage-content quiz-passage-preview" id="quiz-passage-text"></div>
-          </div>
-
-          <!-- Listening Audio Box (Replicating user screenshot) -->
-          <div id="quiz-audio-box" class="quiz-audio-box hidden">
-            <div class="quiz-audio-header">
-              <span>🎧 Audioni tinglang:</span>
-              <span class="quiz-audio-badge" id="quiz-audio-title">Audio dialog</span>
-            </div>
-            <div class="quiz-player-row">
-              <button type="button" class="quiz-play-btn" id="quiz-btn-play-pause">
-                <span class="quiz-play-icon" id="quiz-play-icon"></span>
-                <span class="quiz-pause-icon hidden" id="quiz-pause-icon">
-                  <i></i><i></i>
-                </span>
-              </button>
-              <div class="quiz-player-controls">
-                <div class="quiz-time-row">
-                  <span id="quiz-cur-time">00:00</span>
-                  <span id="quiz-total-time">00:00</span>
-                </div>
-                <div class="quiz-scrubber-track" id="quiz-scrubber-track">
-                  <div class="quiz-scrubber-fill" id="quiz-scrubber-fill" style="width: 0%;"></div>
-                  <div class="quiz-scrubber-knob" id="quiz-scrubber-knob" style="left: 0%;"></div>
-                </div>
-              </div>
-            </div>
-            <audio id="quiz-html5-audio" preload="metadata" style="display:none;"></audio>
-            <p class="quiz-audio-hint">💡 Audioni test davomida istalgancha to'xtatib yoki qayta eshitishingiz mumkin.</p>
-          </div>
-
-          <!-- Question Box -->
-          <div class="quiz-question-box">
-            <span class="quiz-q-num-label" id="quiz-q-label">1-savol:</span>
-            <h4 class="quiz-q-text" id="quiz-q-text">Savol matni yuklanmoqda...</h4>
-          </div>
-
-          <!-- Options Container -->
-          <div class="quiz-options-list" id="quiz-options-list">
-            <!-- Dynamic option buttons -->
-          </div>
-
-          <!-- Nav actions -->
-          <div class="trainer-nav-row quiz-nav-row">
-            <button type="button" class="btn-nav-prev" id="btn-quiz-prev" title="Oldingi savol">
-              <span>⬅️ Oldingi</span>
-            </button>
-            <button type="button" class="btn-nav-next" id="btn-quiz-next" title="Keyingi savol">
-              <span id="btn-quiz-next-text">Keyingi ➔</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Result Screen (Completed) -->
-        <div id="quiz-result-view" class="quiz-result-view hidden">
-          <div class="quiz-result-celebration">🎉</div>
-          <h3>Test muvaffaqiyatli yakunlandi!</h3>
-          <p class="quiz-result-sub">Sizning nemis tili bo'yicha bilim darajangiz belgilandi:</p>
-
-          <div class="quiz-result-badge-card">
-            <span class="quiz-res-sublabel">SIZNING DARAJANGIZ</span>
-            <h2 class="quiz-res-level" id="quiz-res-level">A2</h2>
-            <p class="quiz-res-desc" id="quiz-res-desc">Boshlang'ich daraja</p>
-
-            <div class="quiz-res-stats-grid">
-              <div class="res-stat-item">
-                <span class="stat-k">To'g'ri javoblar</span>
-                <strong class="stat-v" id="quiz-res-correct">0 / 20</strong>
-              </div>
-              <div class="res-stat-item">
-                <span class="stat-k">To'plangan ball</span>
-                <strong class="stat-v text-gold" id="quiz-res-score">+0 ball</strong>
-              </div>
-              <div class="res-stat-item">
-                <span class="stat-k">Bonus ball</span>
-                <strong class="stat-v text-purple" id="quiz-res-bonus">+0 ball</strong>
-              </div>
-            </div>
-          </div>
-
-          <div class="quiz-res-impact-card">
-            <span>⚡ Profilingiz yangilandi:</span>
-            <div class="quiz-impact-row">
-              <div class="impact-pill">
-                <span>🔥</span>
-                <div>
-                  <strong id="quiz-impact-streak">1 kun</strong>
-                  <small>Streak</small>
-                </div>
-              </div>
-              <div class="impact-pill">
-                <span>⭐</span>
-                <div>
-                  <strong id="quiz-impact-score">0</strong>
-                  <small>Ball</small>
-                </div>
-              </div>
-              <div class="impact-pill">
-                <span>🎯</span>
-                <div>
-                  <strong id="quiz-impact-level">A1</strong>
-                  <small>Daraja</small>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <button class="submit-btn btn-blue" id="btn-quiz-finish-close">
-            ✅ Tushunarli (Asosiy sahifaga)
-          </button>
-        </div>
-
-        <!-- Loading / Empty state -->
-        <div id="quiz-loading-view" class="quiz-loading-view hidden">
-          <div class="empty-state-text" id="quiz-loading-msg">Savollar tayyorlanmoqda...</div>
-        </div>
-      </div>
-    </div>
-
-    
     <!-- Lesen: Nemischa matnlar kutubxonasi Modali -->
     <div id="lesen-library-modal" class="trainer-modal hidden" style="z-index: 2200;">
       <div class="trainer-backdrop" id="lesen-library-backdrop"></div>
@@ -1193,13 +991,7 @@
         <span class="nav-label">Asosiy</span>
       </button>
 
-      <!-- 2. Kurslar -->
-      <button class="nav-item" data-tab="tab-courses">
-        <span class="nav-icon">🎬</span>
-        <span class="nav-label">Kurslar</span>
-      </button>
-
-      <!-- 3. Reyting -->
+      <!-- 2. Reyting -->
       <button class="nav-item" data-tab="tab-leaderboard">
         <span class="nav-icon">🏆</span>
         <span class="nav-label">Reyting</span>
