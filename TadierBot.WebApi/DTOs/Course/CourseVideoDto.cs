@@ -15,4 +15,14 @@ public class CourseVideoDto
     public bool IsCompleted { get; set; }
     public int WatchedPercent { get; set; }
     public string WatchedBitmap { get; set; } = new('0', 100);
+    public string? DurationText { get; set; }
+    public string? ThumbnailUrl { get; set; }
+    public string? Notes { get; set; }
+    public string? RememberRules { get; set; }
+    public string? HomeworkText { get; set; }
+    public string? HomeworkUrl { get; set; }
+    public string? MentorUrl { get; set; }
+    public string? TeacherName { get; set; }
+    public int CommentsCount { get; set; }
+    public int QuizCount { get; set; }
 }

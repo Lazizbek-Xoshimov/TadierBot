@@ -134,6 +134,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
           }
 
+          syncHomeCurrentCourse(data.stats?.level || 'A1');
+
           // Admin bo'lsa 5-tugma "Boshqaruv" ochiladi va so'zlar ro'yxati yuklanadi
           if (adminNavBtn) {
             adminNavBtn.classList.toggle('hidden', !data.isAdmin);
@@ -148,6 +150,8 @@ document.addEventListener('DOMContentLoaded', () => {
         console.warn('Backenddan rolni yuklashda xatolik:', err);
       }
     }
+
+    syncHomeCurrentCourse('A1');
 
     // Brauzerda test qilish uchun (?admin=true bo'lsa admin qilib ko'rsatish)
     const urlParams = new URLSearchParams(window.location.search);
@@ -762,7 +766,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     triggerHaptic('light');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    if (targetTabId === 'tab-courses') loadCourses();
+    if (targetTabId === 'tab-courses') {
+      if (typeof showCourseLevelsView === 'function') {
+        showCourseLevelsView();
+      } else {
+        loadCourses();
+      }
+    }
     if (targetTabId === 'tab-events') loadPublicEvents();
     if (targetTabId === 'tab-leaderboard') loadLeaderboard();
     if (targetTabId === 'tab-cabinet') loadUserProfile();
@@ -855,9 +865,22 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // 2x2 kartalardan: Video Kurslar sahifasini ochish va Orqaga qaytish
+  // 2x2 kartalar va Asosiy sahifadan: Video Kurslar sahifasini ochish va Orqaga qaytish
   document.getElementById('card-open-courses')?.addEventListener('click', () => {
     switchTab('tab-courses');
+  });
+
+  document.getElementById('btn-home-all-courses')?.addEventListener('click', () => {
+    switchTab('tab-courses');
+  });
+
+  document.getElementById('home-current-course-card')?.addEventListener('click', () => {
+    const lvl = document.getElementById('home-current-course-card')?.getAttribute('data-level') || 'A1';
+    if (typeof openCourseLevelDirectly === 'function') {
+      openCourseLevelDirectly(lvl);
+    } else {
+      switchTab('tab-courses');
+    }
   });
 
   document.getElementById('btn-courses-back')?.addEventListener('click', () => {
@@ -2384,8 +2407,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   let currentCourseLevel = 'A1';
+  let courseLevelsList = [];
+  let courseLevelsSummary = {};
   let loadedCourseVideos = [];
   let activeCourseVideo = null;
+  let currentLessonComments = [];
   let courseHlsInstance = null;
   let coursePlaybackRate = 1;
   let courseBitmapArr = Array(100).fill(0);
@@ -2395,8 +2421,48 @@ document.addEventListener('DOMContentLoaded', () => {
   let isSyncingCourseProgress = false;
   let isScrubbingCourse = false;
 
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 16; // r=16 -> 100.53
+
+  function updateSvgRing(circleEl, textEl, pct) {
+    const safePct = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    if (circleEl) {
+      circleEl.style.strokeDasharray = RING_CIRCUMFERENCE.toFixed(2);
+      circleEl.style.strokeDashoffset = (RING_CIRCUMFERENCE * (1 - safePct / 100)).toFixed(2);
+    }
+    if (textEl) textEl.textContent = `${safePct}%`;
+  }
+
+  function renderSmallRingHtml(pct) {
+    const safePct = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    const offset = (RING_CIRCUMFERENCE * (1 - safePct / 100)).toFixed(2);
+    return `
+      <div class="cc-ring-wrap">
+        <svg viewBox="0 0 40 40" class="cc-ring-svg">
+          <circle class="cc-ring-bg" cx="20" cy="20" r="16"></circle>
+          <circle class="cc-ring-fill" cx="20" cy="20" r="16" stroke-dasharray="${RING_CIRCUMFERENCE.toFixed(2)}" stroke-dashoffset="${offset}"></circle>
+        </svg>
+        <span class="cc-ring-text">${safePct}%</span>
+      </div>
+    `;
+  }
+
+  const coursesLevelsViewEl = document.getElementById('courses-levels-view');
+  const coursesDetailViewEl = document.getElementById('courses-detail-view');
+  const coursesLevelsListEl = document.getElementById('courses-levels-list');
+  const coursesLevelsCountEl = document.getElementById('courses-levels-count');
+  const inpSearchCourses = document.getElementById('inp-search-courses');
+  const btnCourseDetailBack = document.getElementById('btn-course-detail-back');
+  const courseDetailCoverEl = document.getElementById('course-detail-cover');
+  const courseDetailCoverLetterEl = document.getElementById('course-detail-cover-letter');
+  const courseDetailBadgeEl = document.getElementById('course-detail-badge');
+  const courseDetailTitleEl = document.getElementById('course-detail-title');
+  const courseDetailDescEl = document.getElementById('course-detail-desc');
+  const btnToggleCourseDesc = document.getElementById('btn-toggle-course-desc');
+  const courseDetailRingFillEl = document.getElementById('course-detail-ring-fill');
+  const courseDetailRingValEl = document.getElementById('course-detail-ring-val');
+  const courseDetailDarslarCountEl = document.getElementById('course-detail-darslar-count');
+
   const coursesListEl = document.getElementById('courses-list');
-  const courseLevelBtns = document.querySelectorAll('.btn-course-level');
   const courseProgressTitleEl = document.getElementById('course-progress-title');
   const courseProgressCountEl = document.getElementById('course-progress-count');
   const courseProgressFillEl = document.getElementById('course-progress-fill');
@@ -2417,21 +2483,268 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnCoursePlay = document.getElementById('btn-course-play');
   const btnCourseBack10 = document.getElementById('btn-course-back10');
   const btnCourseFwd10 = document.getElementById('btn-course-fwd10');
+  const btnCourseMute = document.getElementById('btn-course-mute');
+  const courseMuteIconEl = document.getElementById('course-mute-icon');
   const btnCourseFullscreen = document.getElementById('btn-course-fullscreen');
   const courseSpeedBtns = document.querySelectorAll('.course-speed-btn');
   const courseUnlockBannerEl = document.getElementById('course-unlock-banner');
   const courseUnlockTextEl = document.getElementById('course-unlock-text');
   const btnCourseNextLesson = document.getElementById('btn-course-next-lesson');
 
-  courseLevelBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const lvl = btn.getAttribute('data-level') || 'A1';
-      if (lvl === currentCourseLevel) return;
-      currentCourseLevel = lvl;
-      courseLevelBtns.forEach(b => b.classList.toggle('active', b === btn));
-      triggerHaptic('light');
-      loadCourses();
+  const lessonNotesBodyEl = document.getElementById('lesson-notes-body');
+  const btnToggleLessonNotes = document.getElementById('btn-toggle-lesson-notes');
+  const cardLessonComments = document.getElementById('card-lesson-comments');
+  const lessonCommentsCountEl = document.getElementById('lesson-comments-count');
+  const lessonCommentsPreviewEl = document.getElementById('lesson-comments-preview');
+  const cardLessonQuiz = document.getElementById('card-lesson-quiz');
+  const lessonQuizSubEl = document.getElementById('lesson-quiz-sub');
+  const lessonQuizStatusEl = document.getElementById('lesson-quiz-status');
+  const cardLessonHomework = document.getElementById('card-lesson-homework');
+  const lessonHwSubEl = document.getElementById('lesson-hw-sub');
+  const lessonHwStatusEl = document.getElementById('lesson-hw-status');
+  const btnLessonMentor = document.getElementById('btn-lesson-mentor');
+
+  const courseLockedModal = document.getElementById('course-locked-modal');
+  const courseLockedBackdrop = document.getElementById('course-locked-backdrop');
+  const btnCloseLockedModal = document.getElementById('btn-close-locked-modal');
+  const lockedModalTitleEl = document.getElementById('locked-modal-title');
+  const lockedModalDescEl = document.getElementById('locked-modal-desc');
+
+  const lessonCommentsModal = document.getElementById('lesson-comments-modal');
+  const lessonCommentsBackdrop = document.getElementById('lesson-comments-backdrop');
+  const btnCloseCommentsModal = document.getElementById('btn-close-comments-modal');
+  const lessonCommentsListEl = document.getElementById('lesson-comments-list');
+  const inpLessonComment = document.getElementById('inp-lesson-comment');
+  const btnSendLessonComment = document.getElementById('btn-send-lesson-comment');
+
+  const lessonQuizModal = document.getElementById('lesson-quiz-modal');
+  const lessonQuizBackdrop = document.getElementById('lesson-quiz-backdrop');
+  const btnCloseLessonQuiz = document.getElementById('btn-close-lesson-quiz');
+  const lessonQuizBodyEl = document.getElementById('lesson-quiz-body');
+
+  const lessonHomeworkModal = document.getElementById('lesson-homework-modal');
+  const lessonHomeworkBackdrop = document.getElementById('lesson-homework-backdrop');
+  const btnCloseLessonHw = document.getElementById('btn-close-lesson-hw');
+  const lessonHwBodyEl = document.getElementById('lesson-hw-body');
+
+  async function fetchCourseLevelsFromApi() {
+    const headers = {};
+    if (tg?.initData) headers['X-Telegram-Init-Data'] = tg.initData;
+
+    try {
+      const res = await fetch('/api/courses/levels', { headers });
+      if (!res.ok) return null;
+      const levels = await res.json();
+      if (!Array.isArray(levels)) return null;
+
+      courseLevelsList = levels;
+      const map = {};
+      levels.forEach(item => {
+        if (!item?.level) return;
+        const key = String(item.level).toUpperCase();
+        map[key] = item;
+      });
+      courseLevelsSummary = map;
+      return levels;
+    } catch (err) {
+      console.warn('Kurs darajalarini yuklashda xatolik:', err);
+      return null;
+    }
+  }
+
+  async function syncHomeCurrentCourse(level) {
+    const requestedLevel = String(level || 'A1').toUpperCase();
+    const card = document.getElementById('home-current-course-card');
+    if (!card) return;
+    card.setAttribute('data-level', requestedLevel);
+
+    const pillEl = document.getElementById('home-cc-pill');
+    const titleEl = document.getElementById('home-cc-title');
+    const descEl = document.getElementById('home-cc-desc');
+    const ringFillEl = document.getElementById('home-cc-ring-fill');
+    const pctEl = document.getElementById('home-cc-pct');
+    const teacherRowEl = document.getElementById('home-cc-teacher-row');
+    const teacherEl = document.getElementById('home-cc-teacher');
+
+    if (pillEl) pillEl.textContent = `Nemis tili · ${requestedLevel}`;
+
+    const levels = await fetchCourseLevelsFromApi();
+    if (!levels || levels.length === 0) {
+      if (titleEl) titleEl.textContent = 'Hozircha faol kurslar mavjud emas';
+      if (descEl) descEl.textContent = '';
+      teacherRowEl?.classList.add('hidden');
+      updateSvgRing(ringFillEl, pctEl, 0);
+      return;
+    }
+
+    const activeMeta = courseLevelsSummary[requestedLevel] || levels[0];
+    const resolvedLevel = activeMeta.level || requestedLevel;
+    card.setAttribute('data-level', resolvedLevel);
+
+    if (pillEl) pillEl.textContent = `Nemis tili · ${resolvedLevel}`;
+    if (titleEl) titleEl.textContent = activeMeta.title || resolvedLevel;
+    updateSvgRing(ringFillEl, pctEl, activeMeta.progressPercent || 0);
+
+    if (descEl) {
+      const total = activeMeta.totalVideos || 0;
+      const completed = activeMeta.completedVideos || 0;
+      descEl.textContent = total > 0
+        ? `${completed} / ${total} ta video dars tugallandi`
+        : "Hozircha video darslar qo'shilmagan";
+    }
+
+    if (teacherRowEl && teacherEl) {
+      if (activeMeta.teacherName) {
+        teacherEl.textContent = `👤 ${activeMeta.teacherName}`;
+        teacherRowEl.classList.remove('hidden');
+      } else {
+        teacherRowEl.classList.add('hidden');
+      }
+    }
+  }
+
+  function renderCourseLevelCards() {
+    if (!coursesLevelsListEl) return;
+    const query = (inpSearchCourses?.value || '').trim().toLowerCase();
+    const filtered = courseLevelsList.filter(item => {
+      if (!query) return true;
+      return (item.level || '').toLowerCase().includes(query)
+        || (item.title || '').toLowerCase().includes(query)
+        || (item.description || '').toLowerCase().includes(query);
     });
+
+    if (coursesLevelsCountEl) {
+      coursesLevelsCountEl.textContent = `${filtered.length} ta daraja`;
+    }
+
+    if (courseLevelsList.length === 0) {
+      coursesLevelsListEl.innerHTML = '<div class="empty-state-text">Hozircha kurs darajalari yuklanmadi yoki bazada mavjud emas.</div>';
+      return;
+    }
+
+    if (filtered.length === 0) {
+      coursesLevelsListEl.innerHTML = '<div class="empty-state-text">Qidiruv bo‘yicha kurs topilmadi.</div>';
+      return;
+    }
+
+    coursesLevelsListEl.innerHTML = filtered.map(item => {
+      const lvl = item.level || 'A1';
+      const coverClass = `level-${lvl.toLowerCase()}`;
+      const total = item.totalVideos || 0;
+      const completed = item.completedVideos || 0;
+      const pct = item.progressPercent || 0;
+      const countText = total > 0 ? `${completed} / ${total} dars` : "Hozircha dars yo'q";
+
+      return `
+        <div class="course-level-big-card" data-level="${escapeHtml(lvl)}">
+          <div class="course-level-banner ${escapeHtml(coverClass)}">
+            <span class="course-cover-letter">${escapeHtml(lvl)}</span>
+            <span class="course-cover-sub">NEMIS TILI</span>
+          </div>
+          <div class="course-level-card-body">
+            <div class="course-level-card-top">
+              <span class="course-detail-pill">Nemis tili · ${escapeHtml(lvl)}</span>
+              ${renderSmallRingHtml(pct)}
+            </div>
+            <h4 class="course-level-card-title">${escapeHtml(item.title || lvl)}</h4>
+            ${item.description ? `<p class="course-level-card-desc">${escapeHtml(item.description)}</p>` : ''}
+            <div class="course-level-card-footer">
+              <span>${escapeHtml(countText)}</span>
+              <span class="course-level-open-link">Darslarni ochish ➔</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    coursesLevelsListEl.querySelectorAll('.course-level-big-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const lvl = card.getAttribute('data-level') || 'A1';
+        triggerHaptic('light');
+        openCourseLevel(lvl);
+      });
+    });
+  }
+
+  async function loadAllCourseLevelsSummary() {
+    if (coursesLevelsListEl && courseLevelsList.length === 0) {
+      coursesLevelsListEl.innerHTML = '<div class="empty-state-text">⏳ Kurslar yuklanmoqda...</div>';
+    }
+    const levels = await fetchCourseLevelsFromApi();
+    if (levels !== null) {
+      renderCourseLevelCards();
+    } else if (coursesLevelsListEl && courseLevelsList.length === 0) {
+      coursesLevelsListEl.innerHTML = '<div class="empty-state-text">❌ Kurslarni yuklab bo‘lmadi.</div>';
+    }
+  }
+
+  function showCourseLevelsView() {
+    coursesDetailViewEl?.classList.add('hidden');
+    coursesLevelsViewEl?.classList.remove('hidden');
+    if (courseLevelsList.length > 0) renderCourseLevelCards();
+    loadAllCourseLevelsSummary();
+  }
+
+  function applyCourseLevelHeader(lvl, meta) {
+    const coverClass = `level-${lvl.toLowerCase()}`;
+    if (courseDetailCoverEl) {
+      courseDetailCoverEl.className = `course-detail-cover ${coverClass}`;
+    }
+    if (courseDetailCoverLetterEl) courseDetailCoverLetterEl.textContent = lvl;
+    if (courseDetailBadgeEl) courseDetailBadgeEl.textContent = `Nemis tili · ${lvl}`;
+    if (courseDetailTitleEl) courseDetailTitleEl.textContent = meta?.title || lvl;
+
+    const desc = meta?.description || '';
+    if (courseDetailDescEl) {
+      courseDetailDescEl.textContent = desc;
+      courseDetailDescEl.classList.add('is-clamped');
+      courseDetailDescEl.classList.toggle('hidden', !desc);
+    }
+    if (btnToggleCourseDesc) {
+      btnToggleCourseDesc.textContent = 'Batafsil';
+      btnToggleCourseDesc.classList.toggle('hidden', desc.length < 70);
+    }
+  }
+
+  async function openCourseLevel(lvl) {
+    currentCourseLevel = String(lvl || 'A1').toUpperCase();
+
+    coursesLevelsViewEl?.classList.add('hidden');
+    coursesDetailViewEl?.classList.remove('hidden');
+
+    if (!courseLevelsSummary[currentCourseLevel]) {
+      applyCourseLevelHeader(currentCourseLevel, null);
+      await fetchCourseLevelsFromApi();
+    }
+    applyCourseLevelHeader(currentCourseLevel, courseLevelsSummary[currentCourseLevel] || null);
+
+    loadCourses();
+  }
+
+  function openCourseLevelDirectly(lvl) {
+    navItems.forEach((btn) => {
+      const btnTab = btn.getAttribute('data-tab');
+      btn.classList.toggle('active', btnTab === 'tab-home');
+    });
+    tabPanes.forEach((pane) => {
+      pane.classList.toggle('active', pane.id === 'tab-courses');
+    });
+    triggerHaptic('light');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    openCourseLevel(lvl);
+  }
+
+  inpSearchCourses?.addEventListener('input', renderCourseLevelCards);
+
+  btnCourseDetailBack?.addEventListener('click', () => {
+    triggerHaptic('light');
+    showCourseLevelsView();
+  });
+
+  btnToggleCourseDesc?.addEventListener('click', () => {
+    if (!courseDetailDescEl || !btnToggleCourseDesc) return;
+    const clamped = courseDetailDescEl.classList.toggle('is-clamped');
+    btnToggleCourseDesc.textContent = clamped ? 'Batafsil' : 'Yopish';
   });
 
   async function loadCourses() {
@@ -2458,9 +2771,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const completed = loadedCourseVideos.filter(v => v.isCompleted).length;
     const overallPct = total > 0 ? Math.round((completed / total) * 100) : 0;
 
+    if (courseLevelsSummary[currentCourseLevel]) {
+      courseLevelsSummary[currentCourseLevel].totalVideos = total;
+      courseLevelsSummary[currentCourseLevel].completedVideos = completed;
+      courseLevelsSummary[currentCourseLevel].progressPercent = overallPct;
+    }
+    updateSvgRing(courseDetailRingFillEl, courseDetailRingValEl, overallPct);
+
     if (courseProgressTitleEl) courseProgressTitleEl.textContent = `${currentCourseLevel} kursi progressi`;
     if (courseProgressCountEl) courseProgressCountEl.textContent = `${completed} / ${total} dars`;
     if (courseProgressFillEl) courseProgressFillEl.style.width = `${overallPct}%`;
+    if (courseDetailDarslarCountEl) courseDetailDarslarCountEl.textContent = `${total} ta`;
 
     if (total === 0) {
       coursesListEl.innerHTML = `<div class="empty-state-text">Hozircha ${escapeHtml(currentCourseLevel)} darajasi uchun video darslar qo‘shilmagan.</div>`;
@@ -2472,30 +2793,32 @@ document.addEventListener('DOMContentLoaded', () => {
       let cardStateClass = 'is-locked';
       let metaClass = '';
       let metaText = '🔒 Oldingi darsni kamida 80% ko‘ring';
-      let actionHtml = '<span class="course-locked-pill">🔒 Yopiq</span>';
+      let statusCircleHtml = '<span class="course-status-circle is-lock">🔒</span>';
 
       if (v.isCompleted) {
         cardStateClass = 'is-unlocked is-completed';
         metaClass = 'is-completed';
-        metaText = `✅ Tugallangan (${pct}%)`;
-        actionHtml = `<button type="button" class="course-action-btn btn-rewatch">Ko‘rish</button>`;
+        metaText = `✅ Tugallangan (${pct}%)${v.durationText ? ` • ${escapeHtml(v.durationText)}` : ''}`;
+        statusCircleHtml = '<span class="course-status-circle is-done">✓</span>';
       } else if (v.isUnlocked) {
         cardStateClass = 'is-unlocked';
         metaClass = 'is-open';
-        metaText = pct > 0 ? `▶️ Ochiq (${pct}% ko‘rilgan)` : '▶️ Ochiq (Boshlashga tayyor)';
-        actionHtml = `<button type="button" class="course-action-btn btn-start">${pct > 0 ? 'Davom etish' : 'Boshlash'}</button>`;
+        metaText = pct > 0
+          ? `▶️ Davom ettirish (${pct}%)${v.durationText ? ` • ${escapeHtml(v.durationText)}` : ''}`
+          : `▶️ Boshlashga tayyor${v.durationText ? ` • ${escapeHtml(v.durationText)}` : ''}`;
+        statusCircleHtml = '<span class="course-status-circle is-play">▶</span>';
       }
 
       return `
         <div class="course-lesson-card ${cardStateClass}" data-course-id="${v.id}">
           <div class="course-lesson-left">
-            <div class="course-order-badge">${v.isCompleted ? '✓' : escapeHtml(v.orderIndex)}</div>
+            <div class="course-lesson-thumb">${v.isCompleted ? '✓' : `#${escapeHtml(v.orderIndex)}`}</div>
             <div class="course-lesson-info">
               <div class="course-lesson-title">${escapeHtml(v.title)}</div>
               <div class="course-lesson-meta ${metaClass}">${metaText}</div>
             </div>
           </div>
-          ${actionHtml}
+          ${statusCircleHtml}
         </div>
       `;
     }).join('');
@@ -2508,13 +2831,323 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!video.isUnlocked) {
           triggerHaptic('warning');
-          notify('🔒 Ushbu darsni ochish uchun oldingi video darsni kamida 80% ko‘rishingiz kerak.');
+          openLockedModal(
+            'Dars bloklangan',
+            'Ushbu video darsni ochish uchun oldingi darsni kamida 80% ko‘rishingiz kerak.'
+          );
           return;
         }
         openCoursePlayer(video);
       });
     });
   }
+
+  function openLockedModal(title, desc) {
+    if (lockedModalTitleEl) lockedModalTitleEl.textContent = title;
+    if (lockedModalDescEl) lockedModalDescEl.textContent = desc;
+    courseLockedModal?.classList.remove('hidden');
+  }
+
+  function closeLockedModal() {
+    courseLockedModal?.classList.add('hidden');
+  }
+
+  btnCloseLockedModal?.addEventListener('click', closeLockedModal);
+  courseLockedBackdrop?.addEventListener('click', closeLockedModal);
+
+  function syncLessonTaskLocks() {
+    if (!activeCourseVideo) return;
+    const unlocked = Boolean(activeCourseVideo.isCompleted || getCourseWatchedPercent() >= 80);
+
+    if (lessonQuizStatusEl) {
+      lessonQuizStatusEl.textContent = unlocked ? '➔' : '🔒';
+      lessonQuizStatusEl.classList.toggle('is-unlocked', unlocked);
+    }
+    if (lessonQuizSubEl) {
+      lessonQuizSubEl.textContent = unlocked
+        ? 'Bilimingizni tekshirish uchun bosing'
+        : 'Video darsni 80% ko‘rgandan so‘ng ochiladi';
+    }
+    if (lessonHwStatusEl) {
+      lessonHwStatusEl.textContent = unlocked ? '➔' : '🔒';
+      lessonHwStatusEl.classList.toggle('is-unlocked', unlocked);
+    }
+    if (lessonHwSubEl) {
+      lessonHwSubEl.textContent = unlocked
+        ? 'Amaliy topshiriqni ochish uchun bosing'
+        : 'Video darsni 80% ko‘rgandan so‘ng ochiladi';
+    }
+  }
+
+  function renderLessonNotes(video) {
+    if (!lessonNotesBodyEl) return;
+    const notesText = video?.notes || video?.description || '';
+    const rememberText = video?.rememberRules || '';
+
+    lessonNotesBodyEl.classList.remove('is-clamped');
+    if (!notesText && !rememberText) {
+      lessonNotesBodyEl.innerHTML = '<div class="lesson-empty-note">Bu dars uchun konspekt hali qo‘shilmagan.</div>';
+      btnToggleLessonNotes?.classList.add('hidden');
+      return;
+    }
+
+    let html = '';
+    if (notesText) {
+      html += `<div>${escapeHtml(notesText).replace(/\n/g, '<br>')}</div>`;
+    }
+    if (rememberText) {
+      html += `<div class="lesson-remember-box"><strong>📌 Eslab qoling:</strong><br>${escapeHtml(rememberText).replace(/\n/g, '<br>')}</div>`;
+    }
+    lessonNotesBodyEl.innerHTML = html;
+
+    if ((notesText.length + rememberText.length) > 180) {
+      lessonNotesBodyEl.classList.add('is-clamped');
+      if (btnToggleLessonNotes) {
+        btnToggleLessonNotes.textContent = "To'liq ko'rish";
+        btnToggleLessonNotes.classList.remove('hidden');
+      }
+    } else {
+      btnToggleLessonNotes?.classList.add('hidden');
+    }
+  }
+
+  btnToggleLessonNotes?.addEventListener('click', () => {
+    if (!lessonNotesBodyEl || !btnToggleLessonNotes) return;
+    const clamped = lessonNotesBodyEl.classList.toggle('is-clamped');
+    btnToggleLessonNotes.textContent = clamped ? "To'liq ko'rish" : 'Qisqartirish';
+  });
+
+  function renderLessonCommentsList() {
+    if (!lessonCommentsListEl) return;
+    if (!Array.isArray(currentLessonComments) || currentLessonComments.length === 0) {
+      lessonCommentsListEl.innerHTML = '<div class="empty-state-text">Hozircha izohlar yo‘q — birinchi bo‘lib fikr qoldiring.</div>';
+      return;
+    }
+    lessonCommentsListEl.innerHTML = currentLessonComments.map(c => `
+      <div class="lesson-comment-item">
+        <div class="lesson-comment-author">${escapeHtml(c.authorName || 'O‘quvchi')}</div>
+        <div class="lesson-comment-text">${escapeHtml(c.text || '')}</div>
+        ${c.createdAt ? `<div class="lesson-comment-time">${escapeHtml(c.createdAt)}</div>` : ''}
+      </div>
+    `).join('');
+  }
+
+  function updateLessonCommentsSummary() {
+    const count = Array.isArray(currentLessonComments) ? currentLessonComments.length : 0;
+    if (lessonCommentsCountEl) lessonCommentsCountEl.textContent = `${count} ta`;
+    if (lessonCommentsPreviewEl) {
+      if (count > 0) {
+        const latest = currentLessonComments[0];
+        lessonCommentsPreviewEl.textContent = `${latest.authorName || 'O‘quvchi'}: ${latest.text || ''}`;
+      } else {
+        lessonCommentsPreviewEl.textContent = 'Hozircha izohlar yo‘q — birinchi bo‘lib fikr qoldiring.';
+      }
+    }
+  }
+
+  async function loadLessonComments(videoId) {
+    currentLessonComments = [];
+    updateLessonCommentsSummary();
+
+    const headers = {};
+    if (tg?.initData) headers['X-Telegram-Init-Data'] = tg.initData;
+
+    try {
+      const res = await fetch(`/api/courses/${videoId}/comments`, { headers });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        currentLessonComments = data;
+        updateLessonCommentsSummary();
+      }
+    } catch (err) {
+      console.warn('Dars izohlarini yuklashda xatolik:', err);
+    }
+  }
+
+  cardLessonComments?.addEventListener('click', () => {
+    triggerHaptic('light');
+    renderLessonCommentsList();
+    lessonCommentsModal?.classList.remove('hidden');
+  });
+
+  function closeCommentsModal() {
+    lessonCommentsModal?.classList.add('hidden');
+  }
+
+  btnCloseCommentsModal?.addEventListener('click', closeCommentsModal);
+  lessonCommentsBackdrop?.addEventListener('click', closeCommentsModal);
+
+  btnSendLessonComment?.addEventListener('click', async () => {
+    if (!activeCourseVideo || !inpLessonComment) return;
+    const text = inpLessonComment.value.trim();
+    if (!text) return;
+
+    const headers = { 'Content-Type': 'application/json' };
+    if (tg?.initData) headers['X-Telegram-Init-Data'] = tg.initData;
+
+    btnSendLessonComment.disabled = true;
+    try {
+      const res = await fetch(`/api/courses/${activeCourseVideo.id}/comments`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ initData: tg?.initData || '', text })
+      });
+      if (res.ok) {
+        const created = await res.json();
+        currentLessonComments.unshift(created);
+        inpLessonComment.value = '';
+        updateLessonCommentsSummary();
+        renderLessonCommentsList();
+        triggerHaptic('success');
+      } else {
+        notify('ℹ️ Izoh yuborish backend yangilangandan so‘ng to‘liq ishlaydi.');
+      }
+    } catch (err) {
+      notify('❌ Server bilan bog‘lanishda xatolik yuz berdi.');
+    } finally {
+      btnSendLessonComment.disabled = false;
+    }
+  });
+
+  async function openLessonQuizModal() {
+    if (!activeCourseVideo || !lessonQuizBodyEl) return;
+    lessonQuizBodyEl.innerHTML = '<div class="empty-state-text">⏳ Test savollari yuklanmoqda...</div>';
+    lessonQuizModal?.classList.remove('hidden');
+
+    const headers = {};
+    if (tg?.initData) headers['X-Telegram-Init-Data'] = tg.initData;
+
+    try {
+      const res = await fetch(`/api/courses/${activeCourseVideo.id}/quiz`, { headers });
+      if (!res.ok) {
+        lessonQuizBodyEl.innerHTML = '<div class="empty-state-text">Bu dars uchun test savollari hali qo‘shilmagan.</div>';
+        return;
+      }
+      const questions = await res.json();
+      if (!Array.isArray(questions) || questions.length === 0) {
+        lessonQuizBodyEl.innerHTML = '<div class="empty-state-text">Bu dars uchun test savollari hali qo‘shilmagan.</div>';
+        return;
+      }
+
+      lessonQuizBodyEl.innerHTML = questions.map((q, idx) => `
+        <div class="lesson-section-card" data-q-index="${idx}">
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;">${idx + 1}. ${escapeHtml(q.question)}</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${(q.options || []).map((opt, optIdx) => `
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                <input type="radio" name="lq_${idx}" value="${optIdx}">
+                <span>${escapeHtml(opt)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `).join('') + `<button type="button" class="submit-btn btn-blue" id="btn-submit-lesson-quiz">✅ Javoblarni yuborish</button>`;
+
+      document.getElementById('btn-submit-lesson-quiz')?.addEventListener('click', () => {
+        notify('ℹ️ Test natijasini baholash backend endpointi ulangandan so‘ng faollashadi.');
+      });
+    } catch (err) {
+      lessonQuizBodyEl.innerHTML = '<div class="empty-state-text">Bu dars uchun test savollari hali qo‘shilmagan.</div>';
+    }
+  }
+
+  function closeLessonQuizModal() {
+    lessonQuizModal?.classList.add('hidden');
+  }
+
+  btnCloseLessonQuiz?.addEventListener('click', closeLessonQuizModal);
+  lessonQuizBackdrop?.addEventListener('click', closeLessonQuizModal);
+
+  cardLessonQuiz?.addEventListener('click', () => {
+    if (!activeCourseVideo) return;
+    const unlocked = Boolean(activeCourseVideo.isCompleted || getCourseWatchedPercent() >= 80);
+    if (!unlocked) {
+      triggerHaptic('warning');
+      openLockedModal(
+        'Test bloklangan',
+        'Ushbu testni yechish uchun avval video darsni kamida 80% ko‘rib chiqing.'
+      );
+      return;
+    }
+    triggerHaptic('light');
+    openLessonQuizModal();
+  });
+
+  function openExternalOrTelegramUrl(url) {
+    if (!url) return;
+    if (tg?.openTelegramLink && url.includes('t.me')) {
+      tg.openTelegramLink(url);
+    } else if (tg?.openLink) {
+      tg.openLink(url);
+    } else {
+      window.open(url, '_blank');
+    }
+  }
+
+  function openLessonHomeworkModal() {
+    if (!activeCourseVideo || !lessonHwBodyEl) return;
+    const hwText = activeCourseVideo.homeworkText || activeCourseVideo.homeworkDescription || '';
+    const hwUrl = activeCourseVideo.homeworkUrl || '';
+
+    let html = hwText
+      ? `<div class="lesson-notes-body">${escapeHtml(hwText).replace(/\n/g, '<br>')}</div>`
+      : '<div class="empty-state-text">Ushbu dars uchun uy vazifasi hali biriktirilmagan.</div>';
+
+    if (hwUrl) {
+      html += `<button type="button" class="submit-btn btn-blue" id="btn-open-hw-link">📤 Uy vazifasini topshirish</button>`;
+    }
+
+    lessonHwBodyEl.innerHTML = html;
+    lessonHomeworkModal?.classList.remove('hidden');
+
+    if (hwUrl) {
+      document.getElementById('btn-open-hw-link')?.addEventListener('click', () => {
+        openExternalOrTelegramUrl(hwUrl);
+      });
+    }
+  }
+
+  function closeLessonHomeworkModal() {
+    lessonHomeworkModal?.classList.add('hidden');
+  }
+
+  btnCloseLessonHw?.addEventListener('click', closeLessonHomeworkModal);
+  lessonHomeworkBackdrop?.addEventListener('click', closeLessonHomeworkModal);
+
+  cardLessonHomework?.addEventListener('click', () => {
+    if (!activeCourseVideo) return;
+    const unlocked = Boolean(activeCourseVideo.isCompleted || getCourseWatchedPercent() >= 80);
+    if (!unlocked) {
+      triggerHaptic('warning');
+      openLockedModal(
+        'Uy vazifasi bloklangan',
+        'Uy vazifasini ko‘rish va topshirish uchun avval video darsni kamida 80% ko‘rib chiqing.'
+      );
+      return;
+    }
+    triggerHaptic('light');
+    openLessonHomeworkModal();
+  });
+
+  btnLessonMentor?.addEventListener('click', () => {
+    triggerHaptic('light');
+    const url = activeCourseVideo?.mentorUrl || '';
+    if (url) {
+      openExternalOrTelegramUrl(url);
+    } else {
+      notify('💬 Ushbu dars uchun mentor havolasi kiritilmagan.');
+    }
+  });
+
+  btnCourseMute?.addEventListener('click', () => {
+    if (!courseVideoEl) return;
+    triggerHaptic('light');
+    courseVideoEl.muted = !courseVideoEl.muted;
+    if (courseMuteIconEl) {
+      courseMuteIconEl.textContent = courseVideoEl.muted ? '🔇' : '🔊';
+    }
+  });
 
   function parseBitmapToArray(bitmapStr) {
     const arr = Array(100).fill(0);
@@ -2532,6 +3165,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderCourseSegmentStrip() {
     const pct = getCourseWatchedPercent();
     if (courseWatchPctEl) courseWatchPctEl.textContent = `${pct}% / 80% kerak`;
+    syncLessonTaskLocks();
     if (!courseSegmentStripEl) return;
 
     let html = '';
@@ -2570,11 +3204,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (courseCurTimeEl) courseCurTimeEl.textContent = '00:00';
     if (courseDurTimeEl) courseDurTimeEl.textContent = '00:00';
     if (courseScrubberEl) courseScrubberEl.value = '0';
+    if (courseMuteIconEl) courseMuteIconEl.textContent = courseVideoEl.muted ? '🔇' : '🔊';
     syncPlayButtonsUi(false);
     courseUnlockBannerEl?.classList.add('hidden');
     courseVideoLoadingEl?.classList.remove('hidden');
 
     renderCourseSegmentStrip();
+    renderLessonNotes(video);
+    syncLessonTaskLocks();
+    loadLessonComments(video.id);
     coursePlayerModal?.classList.remove('hidden');
 
     destroyCoursePlayerMedia();
@@ -2605,6 +3243,10 @@ document.addEventListener('DOMContentLoaded', () => {
   async function closeCoursePlayer() {
     triggerHaptic('light');
     exitCourseFullscreen();
+    closeCommentsModal();
+    closeLessonQuizModal();
+    closeLessonHomeworkModal();
+    closeLockedModal();
     courseVideoEl?.pause();
     await flushCourseProgress(true);
     destroyCoursePlayerMedia();
@@ -3048,7 +3690,9 @@ document.addEventListener('DOMContentLoaded', () => {
             btnCourseNextLesson.setAttribute('data-next-id', data.nextVideoId || '');
           }
           courseUnlockBannerEl?.classList.remove('hidden');
+          syncLessonTaskLocks();
           loadCourses();
+          syncHomeCurrentCourse(currentCourseLevel);
         }
       }
     } catch (err) {

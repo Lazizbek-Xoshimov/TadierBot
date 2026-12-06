@@ -14,5 +14,7 @@ public class CourseProgressUpdateResponse
     public bool NextVideoUnlocked { get; set; }
     public int? NextVideoId { get; set; }
     public int ScoreEarned { get; set; }
+    public string? HomeworkText { get; set; }
+    public string? HomeworkUrl { get; set; }
     public UserStatsResponse? UserStats { get; set; }
 }
