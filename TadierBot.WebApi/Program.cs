@@ -28,9 +28,11 @@ builder.Services.AddCors(options =>
     });
 });
 
-// 2. Bot konfiguratsiyasi
+// 2. Bot va File Storage konfiguratsiyalari
 builder.Services.Configure<BotConfiguration>(
     builder.Configuration.GetSection(BotConfiguration.Configuration));
+builder.Services.Configure<StorageSettings>(
+    builder.Configuration.GetSection(StorageSettings.Configuration));
 
 // 3. Telegram Bot Client
 builder.Services.AddHttpClient("telegram_bot_client")
@@ -57,8 +59,6 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseCors(telegramMiniAppPolicy);
-
-app.UseVideoStaticFiles();
 
 app.UseAuthorization();
 

@@ -110,7 +110,7 @@ public class CoursesController : BaseController
     }
 
     /// <summary>
-    /// Serverdagi wwwroot/videos papkasini baza bilan sinxronlash (Faqat admin uchun)
+    /// Fayl serveridagi (S3 / Backblaze B2) videos papkasini baza bilan sinxronlash (Faqat admin uchun)
     /// URL: POST /api/courses/sync
     /// </summary>
     [HttpPost("sync")]
@@ -128,6 +128,10 @@ public class CoursesController : BaseController
         {
             var result = await _courseService.SyncVideosFromFolderAsync();
             return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { Message = ex.Message });
         }
         catch (Exception ex)
         {

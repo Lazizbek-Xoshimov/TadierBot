@@ -310,6 +310,10 @@ public class QuizController : BaseController
         {
             return BadRequest(new { Message = ex.Message });
         }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { Message = ex.Message });
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Audio faylni saqlashda xatolik yuz berdi.");
@@ -343,6 +347,10 @@ public class QuizController : BaseController
             });
         }
         catch (ArgumentException ex)
+        {
+            return BadRequest(new { Message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
         {
             return BadRequest(new { Message = ex.Message });
         }

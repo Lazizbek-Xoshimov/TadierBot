@@ -4,6 +4,7 @@ using TadierBot.WebApi.Models;
 using TadierBot.WebApi.Repositories;
 using TadierBot.WebApi.Repositories.Concrete;
 using TadierBot.WebApi.Services.Concrete;
+using TadierBot.WebApi.Services.Storage;
 
 namespace TadierBot.WebApi.Services;
 
@@ -17,20 +18,20 @@ public partial class CourseService : ICourseService
     private readonly ICourseRepository _courseRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly IUserService _userService;
-    private readonly IWebHostEnvironment _webHostEnvironment;
+    private readonly IFileStorageService _fileStorageService;
     private readonly ILogger<CourseService> _logger;
 
     public CourseService(
         ICourseRepository courseRepository,
         IAdminRepository adminRepository,
         IUserService userService,
-        IWebHostEnvironment webHostEnvironment,
+        IFileStorageService fileStorageService,
         ILogger<CourseService> logger)
     {
         _courseRepository = courseRepository;
         _adminRepository = adminRepository;
         _userService = userService;
-        _webHostEnvironment = webHostEnvironment;
+        _fileStorageService = fileStorageService;
         _logger = logger;
     }
 
@@ -69,7 +70,7 @@ public partial class CourseService : ICourseService
         var levelVideos = (await _courseRepository.GetActiveVideosByLevelAsync(video.Level)).ToList();
         var progressMap = await _userService.GetCourseProgressMapAsync(telegramId, video.Level);
 
-        var currentCourseState = BuildCourseDtos(levelVideos, progressMap, isAdmin);
+        var currentCourseState = BuildCourseDtos(levelVideos, progressMap, isAdmin, resolveUrls: false);
         int videoIdx = currentCourseState.FindIndex(v => v.Id == video.Id);
         if (videoIdx < 0 || !currentCourseState[videoIdx].IsUnlocked)
         {
@@ -109,15 +110,9 @@ public partial class CourseService : ICourseService
 
     public async Task<CourseSyncResultDto> SyncVideosFromFolderAsync()
     {
-        string webRoot = _webHostEnvironment.WebRootPath
-            ?? Path.Combine(_webHostEnvironment.ContentRootPath, "wwwroot");
-        string videosRoot = Path.Combine(webRoot, "videos");
+        _fileStorageService.EnsureConfigured();
 
-        foreach (string lvl in SupportedLevels)
-        {
-            Directory.CreateDirectory(Path.Combine(videosRoot, lvl));
-        }
-
+        var allKeys = await _fileStorageService.ListKeysAsync("videos/");
         var existingVideos = (await _courseRepository.GetAllVideosAdminAsync()).ToList();
         var existingByUrl = existingVideos.ToDictionary(v => v.VideoUrl, StringComparer.OrdinalIgnoreCase);
         var foundUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -128,8 +123,7 @@ public partial class CourseService : ICourseService
 
         foreach (string level in SupportedLevels)
         {
-            string levelDir = Path.Combine(videosRoot, level);
-            var discovered = DiscoverLevelVideos(level, levelDir);
+            var discovered = DiscoverLevelVideosFromKeys(level, allKeys);
 
             foreach (var item in discovered)
             {
@@ -151,12 +145,14 @@ public partial class CourseService : ICourseService
             }
         }
 
-        // Serverdagi /videos papkasidan o'chirilgan lokal fayllarni nofaol qilamiz (progress saqlanadi)
+        // Fayl serveridan o'chirilgan (yoki eski /videos lokal yo'lidagi) darslarni nofaol qilamiz (progress saqlanadi)
         foreach (var existing in existingVideos)
         {
-            if (existing.IsActive &&
-                existing.VideoUrl.StartsWith("/videos/", StringComparison.OrdinalIgnoreCase) &&
-                !foundUrls.Contains(existing.VideoUrl))
+            bool isManagedStorageOrLegacy =
+                _fileStorageService.IsStorageKey(existing.VideoUrl) ||
+                existing.VideoUrl.StartsWith("/videos/", StringComparison.OrdinalIgnoreCase);
+
+            if (existing.IsActive && isManagedStorageOrLegacy && !foundUrls.Contains(existing.VideoUrl))
             {
                 await _courseRepository.SetVideoActiveAsync(existing.Id, false);
                 deactivatedCount++;
@@ -202,10 +198,11 @@ public partial class CourseService : ICourseService
     // 3. Yordamchi metodlar
     // ==========================================
 
-    private static List<CourseVideoDto> BuildCourseDtos(
+    private List<CourseVideoDto> BuildCourseDtos(
         List<CourseVideo> videos,
         Dictionary<int, UserCourseProgress> progressMap,
-        bool isAdmin)
+        bool isAdmin,
+        bool resolveUrls = true)
     {
         var result = new List<CourseVideoDto>(videos.Count);
         bool previousCompleted = true; // 1-video har doim ochiq
@@ -221,7 +218,9 @@ public partial class CourseService : ICourseService
                 Id = video.Id,
                 Level = video.Level,
                 Title = video.Title,
-                VideoUrl = isUnlocked ? video.VideoUrl : null,
+                VideoUrl = isUnlocked
+                    ? (resolveUrls ? _fileStorageService.ResolveReadUrl(video.VideoUrl) : video.VideoUrl)
+                    : null,
                 VideoFormat = video.VideoFormat,
                 OrderIndex = video.OrderIndex,
                 IsUnlocked = isUnlocked,
@@ -238,37 +237,48 @@ public partial class CourseService : ICourseService
         return result;
     }
 
-    private static List<CourseVideo> DiscoverLevelVideos(string level, string levelDir)
+    private static List<CourseVideo> DiscoverLevelVideosFromKeys(string level, List<string> allKeys)
     {
         var rawItems = new List<(string FileName, string VideoUrl, string Format, int ParsedOrder, string ParsedTitle)>();
+        string levelPrefix = $"videos/{level}/";
 
-        // 1. HLS papkalar (ichida index.m3u8 bor papkalar)
-        foreach (string subDir in Directory.GetDirectories(levelDir))
+        foreach (string key in allKeys)
         {
-            string m3u8Path = Path.Combine(subDir, "index.m3u8");
-            if (!File.Exists(m3u8Path))
+            if (!key.StartsWith(levelPrefix, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            string dirName = Path.GetFileName(subDir);
-            var (order, title) = ParseOrderAndTitle(dirName);
-            rawItems.Add((dirName, $"/videos/{level}/{dirName}/index.m3u8", "hls", order, title));
-        }
+            string relative = key[levelPrefix.Length..];
+            if (string.IsNullOrWhiteSpace(relative))
+            {
+                continue;
+            }
 
-        // 2. Oddiy video fayllar (.mp4, .m4v, .webm, .mov)
-        foreach (string filePath in Directory.GetFiles(levelDir))
-        {
-            string ext = Path.GetExtension(filePath).ToLowerInvariant();
+            int slashIdx = relative.IndexOf('/');
+            if (slashIdx > 0)
+            {
+                string subName = relative[(slashIdx + 1)..];
+                if (!subName.Equals("index.m3u8", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string dirName = relative[..slashIdx];
+                var (order, title) = ParseOrderAndTitle(dirName);
+                rawItems.Add((dirName, key, "hls", order, title));
+                continue;
+            }
+
+            string ext = Path.GetExtension(relative).ToLowerInvariant();
             if (!SupportedVideoExtensions.Contains(ext))
             {
                 continue;
             }
 
-            string fileName = Path.GetFileName(filePath);
-            string baseName = Path.GetFileNameWithoutExtension(filePath);
-            var (order, title) = ParseOrderAndTitle(baseName);
-            rawItems.Add((fileName, $"/videos/{level}/{fileName}", "mp4", order, title));
+            string baseName = Path.GetFileNameWithoutExtension(relative);
+            var (mp4Order, mp4Title) = ParseOrderAndTitle(baseName);
+            rawItems.Add((relative, key, "mp4", mp4Order, mp4Title));
         }
 
         var ordered = rawItems

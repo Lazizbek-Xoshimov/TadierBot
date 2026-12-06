@@ -2,6 +2,7 @@ using TadierBot.WebApi.DTOs.Quiz;
 using TadierBot.WebApi.Models;
 using TadierBot.WebApi.Repositories;
 using TadierBot.WebApi.Services.Concrete;
+using TadierBot.WebApi.Services.Storage;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
@@ -13,20 +14,20 @@ public class QuizService : IQuizService
     private readonly IQuizRepository _quizRepository;
     private readonly IUserService _userService;
     private readonly ITelegramBotClient _botClient;
-    private readonly IWebHostEnvironment _webHostEnvironment;
+    private readonly IFileStorageService _fileStorageService;
     private readonly ILogger<QuizService> _logger;
 
     public QuizService(
         IQuizRepository quizRepository,
         IUserService userService,
         ITelegramBotClient botClient,
-        IWebHostEnvironment webHostEnvironment,
+        IFileStorageService fileStorageService,
         ILogger<QuizService> logger)
     {
         _quizRepository = quizRepository;
         _userService = userService;
         _botClient = botClient;
-        _webHostEnvironment = webHostEnvironment;
+        _fileStorageService = fileStorageService;
         _logger = logger;
     }
 
@@ -109,15 +110,16 @@ public class QuizService : IQuizService
             var pQuestions = selectedQuestionsByPassage[passage.Id];
             if (pQuestions.Count > 0)
             {
+                bool isReading = string.Equals(passage.Type, "Reading", StringComparison.OrdinalIgnoreCase);
+                string? rawFileUrl = passage.FileUrl ?? passage.Url ?? passage.AudioUrl;
+
                 selectedDtos.Add(new QuizPassageDto
                 {
                     Id = passage.Id,
                     Type = passage.Type,
                     Title = passage.Title,
                     Content = passage.Content,
-                    Url = passage.Url ?? passage.FileUrl,
-                    FileUrl = passage.FileUrl ?? passage.Url,
-                    AudioUrl = passage.AudioUrl ?? passage.FileUrl,
+                    FileUrl = _fileStorageService.ResolveReadUrl(rawFileUrl, inlineDocument: isReading),
                     Level = passage.Level,
                     Questions = pQuestions.Select(q => new QuizQuestionDto
                     {
@@ -228,7 +230,17 @@ public class QuizService : IQuizService
 
     public async Task<IEnumerable<QuizPassage>> GetAllPassagesAsync(string? type = null)
     {
-        return await _quizRepository.GetAllPassagesAsync(type);
+        var passages = (await _quizRepository.GetAllPassagesAsync(type)).ToList();
+        foreach (var passage in passages)
+        {
+            if (!string.IsNullOrWhiteSpace(passage.FileUrl))
+            {
+                bool isReading = string.Equals(passage.Type, "Reading", StringComparison.OrdinalIgnoreCase);
+                passage.FileUrl = _fileStorageService.ResolveReadUrl(passage.FileUrl, inlineDocument: isReading);
+            }
+        }
+
+        return passages;
     }
 
     public async Task<bool> DeletePassageAsync(int id)
@@ -288,7 +300,7 @@ public class QuizService : IQuizService
     }
 
     // ==========================================
-    // 4. Audio fayllarni serverga saqlash
+    // 4. Audio va matn fayllarni S3 fayl serveriga saqlash
     // ==========================================
 
     public async Task<string> SaveAudioFileAsync(IFormFile file)
@@ -299,25 +311,13 @@ public class QuizService : IQuizService
         var allowedExtensions = new[] { ".mp3", ".wav", ".ogg", ".m4a", ".aac" };
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!allowedExtensions.Contains(extension))
-            throw new ArgumentException("Faqat audio fayllar (.mp3, .wav, .ogg, .m4a) ruxsat etiladi.");
+            throw new ArgumentException("Faqat audio fayllar (.mp3, .wav, .ogg, .m4a, .aac) ruxsat etiladi.");
 
-        var webRoot = _webHostEnvironment.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
-        var uploadsFolder = Path.Combine(webRoot, "audio");
+        _fileStorageService.EnsureConfigured();
 
-        if (!Directory.Exists(uploadsFolder))
-        {
-            Directory.CreateDirectory(uploadsFolder);
-        }
-
-        var uniqueFileName = $"{Guid.NewGuid():N}{extension}";
-        var filePath = Path.Combine(uploadsFolder, uniqueFileName);
-
-        using (var stream = new FileStream(filePath, FileMode.Create))
-        {
-            await file.CopyToAsync(stream);
-        }
-
-        return $"/audio/{uniqueFileName}";
+        string objectKey = $"audio/{Guid.NewGuid():N}{extension}";
+        await using var uploadStream = file.OpenReadStream();
+        return await _fileStorageService.UploadAsync(uploadStream, objectKey, GetContentType(extension));
     }
 
     public async Task<QuizFileUploadResponse> SaveTextFileAsync(IFormFile file)
@@ -330,34 +330,22 @@ public class QuizService : IQuizService
         if (!allowedExtensions.Contains(extension))
             throw new ArgumentException("Faqat matn va hujjat fayllari (.txt, .pdf, .doc, .docx, .rtf, .odt) ruxsat etiladi.");
 
-        var webRoot = _webHostEnvironment.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
-        var uploadsFolder = Path.Combine(webRoot, "texts");
-
-        if (!Directory.Exists(uploadsFolder))
-        {
-            Directory.CreateDirectory(uploadsFolder);
-        }
-
-        var uniqueFileName = $"{Guid.NewGuid():N}{extension}";
-        var filePath = Path.Combine(uploadsFolder, uniqueFileName);
+        _fileStorageService.EnsureConfigured();
 
         string content = string.Empty;
         if (extension == ".txt" || extension == ".rtf")
         {
-            using (var reader = new StreamReader(file.OpenReadStream(), System.Text.Encoding.UTF8))
-            {
-                content = await reader.ReadToEndAsync();
-            }
+            using var reader = new StreamReader(file.OpenReadStream(), System.Text.Encoding.UTF8);
+            content = await reader.ReadToEndAsync();
         }
 
-        using (var stream = new FileStream(filePath, FileMode.Create))
-        {
-            await file.CopyToAsync(stream);
-        }
+        string objectKey = $"texts/{Guid.NewGuid():N}{extension}";
+        await using var uploadStream = file.OpenReadStream();
+        await _fileStorageService.UploadAsync(uploadStream, objectKey, GetContentType(extension));
 
         return new QuizFileUploadResponse
         {
-            FileUrl = $"/texts/{uniqueFileName}",
+            FileUrl = objectKey,
             FileName = file.FileName,
             Content = content
         };
@@ -374,48 +362,40 @@ public class QuizService : IQuizService
         var fileUrl = passage.FileUrl ?? passage.Url ?? passage.AudioUrl;
         var isAudio = string.Equals(passage.Type, "Listening", StringComparison.OrdinalIgnoreCase);
 
-        // 1. Agar serverda saqlangan fayl mavjud bo'lsa
+        // 1. Agar fayl S3 serverida yoki tashqi URL da bo'lsa
         if (!string.IsNullOrWhiteSpace(fileUrl))
         {
-            var webRoot = _webHostEnvironment.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
-            var relativePath = fileUrl.TrimStart('/', '\\').Replace('/', Path.DirectorySeparatorChar);
-            var physicalPath = Path.Combine(webRoot, relativePath);
+            string cleanPath = fileUrl.Split('?')[0];
+            string ext = Path.GetExtension(cleanPath);
+            string rawTitle = !string.IsNullOrWhiteSpace(passage.Title) ? passage.Title.Trim() : "Hujjat";
+            string safeFileName = string.IsNullOrEmpty(ext) ? rawTitle : $"{rawTitle}{ext}";
 
-            if (File.Exists(physicalPath))
+            if (_fileStorageService.IsStorageKey(fileUrl))
             {
-                var ext = Path.GetExtension(physicalPath);
-                var rawTitle = !string.IsNullOrWhiteSpace(passage.Title) ? passage.Title.Trim() : "Hujjat";
-                var safeFileName = $"{rawTitle}{ext}";
-
-                await using var stream = File.OpenRead(physicalPath);
-                var inputFile = InputFile.FromStream(stream, safeFileName);
-
-                if (isAudio || ext.Equals(".mp3", StringComparison.OrdinalIgnoreCase) || ext.Equals(".m4a", StringComparison.OrdinalIgnoreCase) || ext.Equals(".wav", StringComparison.OrdinalIgnoreCase))
+                await using var stream = await _fileStorageService.OpenReadAsync(fileUrl);
+                if (stream != null)
                 {
-                    var audioCaption = $"🎧 <b>{passage.Title}</b> ({passage.Level} Daraja)\n\n<i>Nemis tili audio dialogi (Hören)</i>";
-                    await _botClient.SendAudio(
-                        chatId: telegramId,
-                        audio: inputFile,
-                        caption: audioCaption,
-                        title: passage.Title,
-                        performer: "Tadier | Nemis tili",
-                        parseMode: ParseMode.Html);
-                }
-                else
-                {
-                    var docCaption = $"📖 <b>{passage.Title}</b> ({passage.Level} Daraja)\n\n<i>Nemis tili o'qish materiali (Lesen)</i>";
-                    await _botClient.SendDocument(
-                        chatId: telegramId,
-                        document: inputFile,
-                        caption: docCaption,
-                        parseMode: ParseMode.Html);
+                    await SendPassageMediaAsync(
+                        telegramId,
+                        passage,
+                        InputFile.FromStream(stream, safeFileName),
+                        ext,
+                        isAudio);
+                    return true;
                 }
 
-                return true;
+                _logger.LogWarning("Fayl serveridan obyekt topilmadi: {ObjectKey}", fileUrl);
             }
-            else
+            else if (Uri.TryCreate(fileUrl, UriKind.Absolute, out var externalUri) &&
+                     (externalUri.Scheme == Uri.UriSchemeHttp || externalUri.Scheme == Uri.UriSchemeHttps))
             {
-                _logger.LogWarning("Fizik fayl topilmadi: {PhysicalPath}", physicalPath);
+                await SendPassageMediaAsync(
+                    telegramId,
+                    passage,
+                    InputFile.FromUri(externalUri),
+                    ext,
+                    isAudio);
+                return true;
             }
         }
 
@@ -439,5 +419,55 @@ public class QuizService : IQuizService
 
         return false;
     }
+
+    private async Task SendPassageMediaAsync(
+        long telegramId,
+        QuizPassage passage,
+        InputFile media,
+        string ext,
+        bool isAudio)
+    {
+        bool sendAsAudio = isAudio ||
+            ext.Equals(".mp3", StringComparison.OrdinalIgnoreCase) ||
+            ext.Equals(".m4a", StringComparison.OrdinalIgnoreCase) ||
+            ext.Equals(".wav", StringComparison.OrdinalIgnoreCase);
+
+        if (sendAsAudio)
+        {
+            var audioCaption = $"🎧 <b>{passage.Title}</b> ({passage.Level} Daraja)\n\n<i>Nemis tili audio dialogi (Hören)</i>";
+            await _botClient.SendAudio(
+                chatId: telegramId,
+                audio: media,
+                caption: audioCaption,
+                title: passage.Title,
+                performer: "Tadier | Nemis tili",
+                parseMode: ParseMode.Html);
+        }
+        else
+        {
+            var docCaption = $"📖 <b>{passage.Title}</b> ({passage.Level} Daraja)\n\n<i>Nemis tili o'qish materiali (Lesen)</i>";
+            await _botClient.SendDocument(
+                chatId: telegramId,
+                document: media,
+                caption: docCaption,
+                parseMode: ParseMode.Html);
+        }
+    }
+
+    private static string GetContentType(string extension) => extension switch
+    {
+        ".mp3" => "audio/mpeg",
+        ".wav" => "audio/wav",
+        ".ogg" => "audio/ogg",
+        ".m4a" => "audio/mp4",
+        ".aac" => "audio/aac",
+        ".pdf" => "application/pdf",
+        ".txt" => "text/plain; charset=utf-8",
+        ".rtf" => "application/rtf",
+        ".doc" => "application/msword",
+        ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".odt" => "application/vnd.oasis.opendocument.text",
+        _ => "application/octet-stream"
+    };
 }
 

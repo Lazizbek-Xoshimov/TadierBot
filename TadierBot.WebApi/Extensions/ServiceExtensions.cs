@@ -3,6 +3,7 @@ using TadierBot.WebApi.Repositories;
 using TadierBot.WebApi.Repositories.Concrete;
 using TadierBot.WebApi.Services;
 using TadierBot.WebApi.Services.Concrete;
+using TadierBot.WebApi.Services.Storage;
 
 namespace TadierBot.WebApi.Extensions;
 
@@ -10,8 +11,9 @@ public static class ServiceExtensions
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        // 1. Database Connection Factory
+        // 1. Database Connection Factory va File Storage
         services.AddSingleton<IDbConnectionFactory, DbConnectionFactory>();
+        services.AddSingleton<IFileStorageService, S3FileStorageService>();
 
         // 2. Repositories
         services.AddScoped<IUserRepository, UserRepository>();
