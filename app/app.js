@@ -33,14 +33,31 @@ document.addEventListener('DOMContentLoaded', () => {
   const SVG_PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>';
 
   // Nemischa talaffuz qilish yordamchisi (Web Speech API)
+  function getPreferredGermanVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    return voices.find(v => /^de[-_]DE$/i.test(v.lang))
+      || voices.find(v => /^de\b/i.test(v.lang))
+      || voices.find(v => /german|deutsch/i.test(v.name || ''))
+      || null;
+  }
+
   function speakGerman(text) {
     if ('speechSynthesis' in window && text) {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'de-DE';
+      const deVoice = getPreferredGermanVoice();
+      if (deVoice) utter.voice = deVoice;
+      utter.lang = deVoice?.lang || 'de-DE';
       utter.rate = 0.85;
       window.speechSynthesis.speak(utter);
     }
+  }
+
+  if ('speechSynthesis' in window && window.speechSynthesis.onvoiceschanged !== undefined) {
+    window.speechSynthesis.onvoiceschanged = () => {
+      window.speechSynthesis.getVoices();
+    };
   }
 
   // HTML xavfsizlantirish (XSS va matn formatlash uchun)
@@ -172,17 +189,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     syncHomeCurrentCourse('A1');
-
-    // Brauzerda test qilish uchun (?admin=true bo'lsa admin qilib ko'rsatish)
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('admin') === 'true') {
-      if (roleBadge) {
-        roleBadge.textContent = 'Admin';
-        roleBadge.classList.add('is-admin');
-      }
-      adminNavBtn?.classList.remove('hidden');
-      loadAdminWords();
-    }
   }
 
   loadUserProfile();
@@ -803,29 +809,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } catch (err) {
       notify('❌ Server bilan bog‘lanishda xatolik yuz berdi.');
-    }
-  });
-
-  // Avatarga ketma-ket 3 marta bosganda admin rejimini yoqish/o'chirish (Sinov uchun)
-  let avatarTapCount = 0;
-  document.getElementById('user-avatar')?.addEventListener('click', () => {
-    avatarTapCount++;
-    if (avatarTapCount === 3) {
-      avatarTapCount = 0;
-      const adminNavBtn = document.getElementById('nav-btn-admin');
-      const roleBadge = document.getElementById('user-role');
-      const currentlyHidden = adminNavBtn?.classList.contains('hidden');
-      
-      adminNavBtn?.classList.toggle('hidden', !currentlyHidden);
-      if (roleBadge) {
-        roleBadge.textContent = currentlyHidden ? 'Admin' : 'Foydalanuvchi';
-        roleBadge.classList.toggle('is-admin', currentlyHidden);
-      }
-      if (currentlyHidden) {
-        loadAdminWords();
-      }
-      triggerHaptic('heavy');
-      notify(currentlyHidden ? '👑 Admin boshqaruv tugmasi yoqildi!' : '👤 Oddiy o‘quvchi rejimiga o‘tildi');
     }
   });
 
@@ -2033,7 +2016,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnQuizReaderClose = document.getElementById('btn-quiz-reader-close');
   const quizReaderBackdrop = document.getElementById('quiz-reader-backdrop');
   const btnQuizReaderDownload = document.getElementById('btn-quiz-reader-download');
-  const btnQuizReaderExternal = document.getElementById('btn-quiz-reader-external');
 
   let currentReadingPassage = null;
 
@@ -2076,23 +2058,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // 2. Katta ekranda ochish tugmasi
-    if (btnQuizReaderExternal) {
-      if (fullUrl) {
-        btnQuizReaderExternal.classList.remove('hidden');
-        btnQuizReaderExternal.onclick = () => {
-          if (tg?.openLink) {
-            tg.openLink(fullUrl);
-          } else {
-            window.open(fullUrl, '_blank');
-          }
-        };
-      } else {
-        btnQuizReaderExternal.classList.add('hidden');
-      }
-    }
-
-    // 3. Matn yoki Faylni ochish
+    // 2. Matn yoki Faylni ochish
     if (content) {
       if (quizReaderFullText) {
         quizReaderFullText.textContent = content;
@@ -2398,7 +2364,7 @@ document.addEventListener('DOMContentLoaded', () => {
       item.innerHTML = `
         <div class="crud-item-info">
           <strong>${isListening ? '🎧' : '📖'} ${escapeHtml(p.title)}</strong>
-          <span>${isListening ? 'Hören (Audio)' : 'Lesen (Matn)'} • ${escapeHtml(p.level || 'A1')}</span>
+          <small>${isListening ? 'Hören (Audio)' : 'Lesen (Matn)'} • ${escapeHtml(p.level || 'A1')}</small>
         </div>
         <div class="crud-actions">
           <button type="button" class="action-btn-sm btn-delete" title="O‘chirish">🗑</button>

@@ -18,12 +18,14 @@
   --brand-yellow: #facc15;
   --brand-yellow-strong: #eab308;
   --brand-dark: #18181b;
-  --nav-bg: #18181b;
-  --nav-border: rgba(255, 255, 255, 0.08);
-  --featured-bg: #18181b;
-  --featured-border: #18181b;
-  --featured-fg: #ffffff;
-  --featured-muted: #a1a1aa;
+  --nav-bg: rgba(255, 255, 255, 0.94);
+  --nav-border: #e5e7eb;
+  --nav-fg: #71717a;
+  --nav-shadow: 0 10px 26px rgba(24, 24, 27, 0.10), 0 2px 8px rgba(24, 24, 27, 0.04);
+  --featured-bg: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
+  --featured-border: #bfdbfe;
+  --featured-fg: #18181b;
+  --featured-muted: #52525b;
   --border-color: #e7e7e4;
 
   /* Kartalar va badge tokenlari */
@@ -79,8 +81,10 @@
   --brand-yellow: #facc15;
   --brand-yellow-strong: #eab308;
   --brand-dark: #18181b;
-  --nav-bg: #1c2432;
+  --nav-bg: rgba(28, 36, 50, 0.94);
   --nav-border: rgba(255, 255, 255, 0.12);
+  --nav-fg: #a1a1aa;
+  --nav-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
   --featured-bg: linear-gradient(135deg, #1e293b, #111827);
   --featured-border: rgba(250, 204, 21, 0.35);
   --featured-fg: #ffffff;
@@ -125,8 +129,10 @@
     --hint-color: #9ca3af;
     --link-color: #60a5fa;
     --button-color: #3b82f6;
-    --nav-bg: #1c2432;
+    --nav-bg: rgba(28, 36, 50, 0.94);
     --nav-border: rgba(255, 255, 255, 0.12);
+    --nav-fg: #a1a1aa;
+    --nav-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
     --featured-bg: linear-gradient(135deg, #1e293b, #111827);
     --featured-border: rgba(250, 204, 21, 0.35);
     --featured-fg: #ffffff;
@@ -1388,6 +1394,22 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.crud-item-info {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.crud-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .crud-item-info strong {
@@ -1410,7 +1432,7 @@ body {
 }
 
 /* ==========================================================================
-   Bottom Navigation (Dark Floating Pill Navbar)
+   Bottom Navigation (Adaptive Floating Pill Navbar)
    ========================================================================== */
 .bottom-nav {
   position: fixed;
@@ -1428,7 +1450,9 @@ body {
   justify-content: space-around;
   padding: 5px 6px;
   z-index: 1000;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--nav-shadow);
 }
 
 .nav-item {
@@ -1444,7 +1468,7 @@ body {
   border-radius: 999px;
   cursor: pointer;
   padding: 4px 2px;
-  color: #a1a1aa;
+  color: var(--nav-fg);
   transition: all 0.2s ease;
 }
 
