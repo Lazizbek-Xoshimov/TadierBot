@@ -24,6 +24,7 @@ Thumbs.db
 # Configuration
 appsettings.json
 appsettings.*.json
+!appsettings.example.json
 
 # Publish profiles
 *.pubxml
