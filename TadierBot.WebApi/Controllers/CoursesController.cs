@@ -256,6 +256,33 @@ public class CoursesController : BaseController
     }
 
     /// <summary>
+    /// Admin uchun video dars testi savollari ro'yxatini olish (to'g'ri javobi bilan)
+    /// URL: GET /api/courses/{videoId}/quiz/admin
+    /// </summary>
+    [HttpGet("{videoId:int}/quiz/admin")]
+    public async Task<IActionResult> GetQuizQuestionsAdmin(
+        int videoId,
+        [FromHeader(Name = "X-Telegram-Init-Data")] string? initDataHeader,
+        [FromQuery] string? initData)
+    {
+        string? rawInitData = !string.IsNullOrWhiteSpace(initDataHeader) ? initDataHeader : initData;
+        if (!await AuthorizeAdminAsync(rawInitData))
+        {
+            return StatusCode(403, new { Message = "Admin huquqi talab qilinadi." });
+        }
+
+        try
+        {
+            var questions = await _courseService.GetQuizQuestionsAdminAsync(videoId);
+            return Ok(questions);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { Message = ex.Message });
+        }
+    }
+
+    /// <summary>
     /// Video darsga test savoli qo'shish (Faqat admin)
     /// URL: POST /api/courses/{videoId}/quiz/questions
     /// </summary>

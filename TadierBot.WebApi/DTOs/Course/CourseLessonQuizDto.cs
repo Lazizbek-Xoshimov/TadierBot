@@ -47,3 +47,19 @@ public class AdminCreateCourseQuizQuestionRequest
     public int CorrectOption { get; set; }
     public int OrderIndex { get; set; } = 1;
 }
+
+/// <summary>
+/// Admin panel uchun dars testi savoli (variantlari va to'g'ri javobi bilan)
+/// </summary>
+public class AdminCourseLessonQuizQuestionDto
+{
+    public int Id { get; set; }
+    public int VideoId { get; set; }
+    public string Question { get; set; } = string.Empty;
+    public string OptionA { get; set; } = string.Empty;
+    public string OptionB { get; set; } = string.Empty;
+    public string? OptionC { get; set; }
+    public string? OptionD { get; set; }
+    public int CorrectOption { get; set; }
+    public int OrderIndex { get; set; }
+}

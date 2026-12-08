@@ -666,6 +666,31 @@
               <label for="inp-course-active">Faol (o'quvchilarga ko'rinsin)</label>
             </div>
 
+            <div class="form-group">
+              <label for="inp-course-notes">📄 Dars konspekti</label>
+              <textarea id="inp-course-notes" class="form-control" rows="4" placeholder="Video darsning asosiy konspekti (ixtiyoriy)..."></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="inp-course-remember">📌 Eslab qoling (qoidalar)</label>
+              <textarea id="inp-course-remember" class="form-control" rows="2" placeholder="Muhim qoida yoki eslatmalar (ixtiyoriy)..."></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="inp-course-homework-text">📝 Uy vazifasi matni</label>
+              <textarea id="inp-course-homework-text" class="form-control" rows="3" placeholder="Uy vazifasi topshirig'i (ixtiyoriy)..."></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="inp-course-homework-url">🔗 Uy vazifasi havolasi</label>
+              <input type="url" id="inp-course-homework-url" class="form-control" placeholder="https://t.me/... (topshirish havolasi, ixtiyoriy)">
+            </div>
+
+            <div class="form-group">
+              <label for="inp-course-mentor-url">💬 Mentor havolasi («Mentorga savol berish»)</label>
+              <input type="url" id="inp-course-mentor-url" class="form-control" placeholder="https://t.me/username (ixtiyoriy)">
+            </div>
+
             <button type="button" class="submit-btn btn-emerald" id="btn-save-course">
               💾 O'zgarishlarni saqlash
             </button>
@@ -1173,6 +1198,83 @@
         </div>
         <div id="lesson-hw-body" style="padding: 16px; display: flex; flex-direction: column; gap: 12px;">
           <div class="empty-state-text">Uy vazifasi yuklanmoqda...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 📝 Admin: Dars Testi Savollarini Boshqarish Modali -->
+    <div id="admin-course-quiz-modal" class="trainer-modal hidden" style="z-index: 2780;">
+      <div class="trainer-backdrop" id="admin-quiz-backdrop"></div>
+      <div class="trainer-sheet admin-quiz-sheet">
+        <div class="trainer-header" style="padding: 18px 18px 12px; margin-bottom: 0; border-bottom: 1px solid var(--border-color);">
+          <div class="trainer-title-wrap">
+            <span class="trainer-icon">📝</span>
+            <div>
+              <h3>Dars testi savollari</h3>
+              <p class="trainer-sub" id="admin-quiz-video-title">Video dars</p>
+            </div>
+          </div>
+          <button type="button" class="modal-close-btn" id="btn-close-admin-quiz" title="Yopish">✕</button>
+        </div>
+
+        <div class="admin-quiz-body">
+          <div class="crud-form-card" style="margin-bottom: 4px;">
+            <div class="form-group">
+              <label for="inp-admin-quiz-question">Savol matni *</label>
+              <textarea id="inp-admin-quiz-question" class="form-control" rows="2" placeholder="Masalan: 'Guten Morgen' nimani anglatadi?"></textarea>
+            </div>
+
+            <div class="form-row-equal">
+              <div class="form-group">
+                <label for="inp-admin-quiz-opt-a">Variant A *</label>
+                <input type="text" id="inp-admin-quiz-opt-a" class="form-control" placeholder="1-variant">
+              </div>
+              <div class="form-group">
+                <label for="inp-admin-quiz-opt-b">Variant B *</label>
+                <input type="text" id="inp-admin-quiz-opt-b" class="form-control" placeholder="2-variant">
+              </div>
+            </div>
+
+            <div class="form-row-equal">
+              <div class="form-group">
+                <label for="inp-admin-quiz-opt-c">Variant C</label>
+                <input type="text" id="inp-admin-quiz-opt-c" class="form-control" placeholder="Ixtiyoriy">
+              </div>
+              <div class="form-group">
+                <label for="inp-admin-quiz-opt-d">Variant D</label>
+                <input type="text" id="inp-admin-quiz-opt-d" class="form-control" placeholder="Ixtiyoriy">
+              </div>
+            </div>
+
+            <div class="form-row-cols">
+              <div class="form-group form-col-1">
+                <label for="inp-admin-quiz-order">Tartib</label>
+                <input type="number" id="inp-admin-quiz-order" class="form-control" min="1" value="1">
+              </div>
+              <div class="form-group form-col-2">
+                <label for="sel-admin-quiz-correct">To'g'ri javob</label>
+                <select id="sel-admin-quiz-correct" class="form-control">
+                  <option value="0">A varianti</option>
+                  <option value="1">B varianti</option>
+                  <option value="2">C varianti</option>
+                  <option value="3">D varianti</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="button" class="submit-btn btn-emerald" id="btn-add-admin-quiz">
+              ➕ Savol qo'shish
+            </button>
+          </div>
+
+          <div class="list-header" style="margin-top: 2px;">
+            <span>Mavjud test savollari</span>
+            <span class="hint-count" id="admin-quiz-count">0 ta</span>
+          </div>
+
+          <div class="items-list" id="admin-quiz-list">
+            <div class="empty-state-text">Test savollari yuklanmoqda...</div>
+          </div>
         </div>
       </div>
     </div>

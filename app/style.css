@@ -1160,6 +1160,12 @@ body {
   gap: 10px;
 }
 
+.form-row-equal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
 .form-group {
   display: flex;
   flex-direction: column;
@@ -1186,6 +1192,13 @@ body {
 .form-control:focus {
   border-color: var(--button-color);
   background: var(--card-bg);
+}
+
+textarea.form-control {
+  font-family: inherit;
+  resize: vertical;
+  line-height: 1.45;
+  min-height: 60px;
 }
 
 .form-control-sm {
@@ -4278,4 +4291,87 @@ input[type="time"] {
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
+}
+
+/* Admin Dars Testi Modali va Student Test Natijasi */
+.admin-quiz-sheet {
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.admin-quiz-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-quiz-item {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-quiz-item-info {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.admin-quiz-item-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-color);
+  margin-bottom: 6px;
+}
+
+.admin-quiz-options-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.admin-quiz-opt-line {
+  font-size: 12px;
+  color: var(--hint-color);
+  line-height: 1.35;
+}
+
+.admin-quiz-opt-line.is-correct {
+  color: var(--pill-green-fg);
+  font-weight: 700;
+}
+
+.lesson-quiz-result-card {
+  border-radius: var(--radius-md);
+  padding: 16px;
+  text-align: center;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lesson-quiz-result-card.is-passed {
+  background: var(--pill-green-bg);
+  border-color: var(--pill-green-border);
+  color: var(--pill-green-fg);
+}
+
+.lesson-quiz-result-card.is-failed {
+  background: var(--pill-amber-bg);
+  border-color: var(--pill-amber-border);
+  color: var(--pill-amber-fg);
 }

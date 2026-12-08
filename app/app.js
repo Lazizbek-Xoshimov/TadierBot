@@ -3167,7 +3167,8 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch(`/api/courses/${activeCourseVideo.id}/quiz`, { headers });
       if (!res.ok) {
-        lessonQuizBodyEl.innerHTML = '<div class="empty-state-text">Bu dars uchun test savollari hali qo‘shilmagan.</div>';
+        const err = await res.json().catch(() => ({}));
+        lessonQuizBodyEl.innerHTML = `<div class="empty-state-text">${escapeHtml(err.message || 'Bu dars uchun test savollari hali qo‘shilmagan.')}</div>`;
         return;
       }
       const questions = await res.json();
@@ -3176,8 +3177,9 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      const videoId = activeCourseVideo.id;
       lessonQuizBodyEl.innerHTML = questions.map((q, idx) => `
-        <div class="lesson-section-card" data-q-index="${idx}">
+        <div class="lesson-section-card" data-q-id="${q.id}" data-q-index="${idx}">
           <div style="font-size:13px;font-weight:700;margin-bottom:8px;">${idx + 1}. ${escapeHtml(q.question)}</div>
           <div style="display:flex;flex-direction:column;gap:6px;">
             ${(q.options || []).map((opt, optIdx) => `
@@ -3190,8 +3192,85 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
       `).join('') + `<button type="button" class="submit-btn btn-blue" id="btn-submit-lesson-quiz">✅ Javoblarni yuborish</button>`;
 
-      document.getElementById('btn-submit-lesson-quiz')?.addEventListener('click', () => {
-        notify('ℹ️ Test natijasini baholash backend endpointi ulangandan so‘ng faollashadi.');
+      const btnSubmit = document.getElementById('btn-submit-lesson-quiz');
+      btnSubmit?.addEventListener('click', async () => {
+        const answers = {};
+        let missingCount = 0;
+        questions.forEach((q, idx) => {
+          const checked = lessonQuizBodyEl.querySelector(`input[name="lq_${idx}"]:checked`);
+          if (checked) {
+            answers[String(q.id)] = parseInt(checked.value, 10);
+          } else {
+            missingCount++;
+          }
+        });
+
+        if (missingCount > 0) {
+          triggerHaptic('warning');
+          notify('⚠️ Iltimos, barcha savollarga javob tanlang.');
+          return;
+        }
+
+        btnSubmit.disabled = true;
+        const origLabel = btnSubmit.textContent;
+        btnSubmit.textContent = '⏳ Tekshirilmoqda...';
+
+        try {
+          const submitRes = await fetch(`/api/courses/${videoId}/quiz/submit`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(tg?.initData ? { 'X-Telegram-Init-Data': tg.initData } : {})
+            },
+            body: JSON.stringify({
+              initData: tg?.initData || '',
+              answers
+            })
+          });
+
+          if (!submitRes.ok) {
+            const err = await submitRes.json().catch(() => ({}));
+            notify(`⚠️ ${err.message || 'Testni tekshirib bo‘lmadi.'}`);
+            btnSubmit.disabled = false;
+            btnSubmit.textContent = origLabel;
+            return;
+          }
+
+          const result = await submitRes.json();
+          const passed = !!result.isPassed;
+          const scoreLine = result.scoreEarned > 0
+            ? `<div style="font-weight:700;">🌟 +${result.scoreEarned} ball hisobingizga qo‘shildi!</div>`
+            : '';
+
+          lessonQuizBodyEl.innerHTML = `
+            <div class="lesson-quiz-result-card ${passed ? 'is-passed' : 'is-failed'}">
+              <div style="font-size:28px;">${passed ? '🎉' : '📚'}</div>
+              <div style="font-size:16px;font-weight:800;">
+                ${passed ? 'Testdan muvaffaqiyatli o‘tdingiz!' : 'Testdan o‘tish uchun kamida 70% kerak'}
+              </div>
+              <div style="font-size:14px;font-weight:700;">
+                Natija: ${result.correctCount} / ${result.totalQuestions} (${result.percent}%)
+              </div>
+              ${scoreLine}
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="submit-btn btn-blue" id="btn-retry-lesson-quiz" style="flex:1;">🔄 Qayta yechish</button>
+              <button type="button" class="submit-btn btn-emerald" id="btn-done-lesson-quiz" style="flex:1;">✅ Yopish</button>
+            </div>
+          `;
+
+          triggerHaptic(passed ? 'success' : 'warning');
+          if (result.scoreEarned > 0) {
+            loadUserProfile();
+          }
+
+          document.getElementById('btn-retry-lesson-quiz')?.addEventListener('click', () => openLessonQuizModal());
+          document.getElementById('btn-done-lesson-quiz')?.addEventListener('click', closeLessonQuizModal);
+        } catch (submitErr) {
+          notify('❌ Server bilan bog‘lanishda xatolik.');
+          btnSubmit.disabled = false;
+          btnSubmit.textContent = origLabel;
+        }
       });
     } catch (err) {
       lessonQuizBodyEl.innerHTML = '<div class="empty-state-text">Bu dars uchun test savollari hali qo‘shilmagan.</div>';
@@ -3956,12 +4035,21 @@ document.addEventListener('DOMContentLoaded', () => {
           <strong>${escapeHtml(c.orderIndex)}. ${escapeHtml(c.title)}</strong>
           <small>${escapeHtml(c.level)} • ${escapeHtml((c.videoFormat || 'mp4').toUpperCase())} • ${c.isActive ? '🟢 Faol' : '⚪ Nofaol'}</small>
         </div>
-        <div class="crud-actions" style="display:flex; gap:6px; flex-shrink:0;">
-          <button type="button" class="action-btn-sm btn-edit-course" data-id="${c.id}" style="background:rgba(46,166,255,0.18); color:var(--link-color);">✏️</button>
-          <button type="button" class="action-btn-sm btn-del-course" data-id="${c.id}">🗑</button>
+        <div class="crud-actions">
+          <button type="button" class="action-btn-sm btn-quiz-course" data-id="${c.id}" title="Dars testi savollari" style="background:rgba(124,58,237,0.16); color:var(--accent-purple);">📝</button>
+          <button type="button" class="action-btn-sm btn-edit-course" data-id="${c.id}" title="Darsni tahrirlash" style="background:rgba(46,166,255,0.18); color:var(--link-color);">✏️</button>
+          <button type="button" class="action-btn-sm btn-del-course" data-id="${c.id}" title="O‘chirish">🗑</button>
         </div>
       </div>
     `).join('');
+
+    adminCoursesListEl.querySelectorAll('.btn-quiz-course').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = parseInt(btn.getAttribute('data-id'), 10);
+        const item = allAdminCourses.find(x => x.id === id);
+        if (item) openAdminQuizModal(item);
+      });
+    });
 
     adminCoursesListEl.querySelectorAll('.btn-edit-course').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -3973,6 +4061,16 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('inp-course-level').value = item.level || 'A1';
         document.getElementById('inp-course-order').value = item.orderIndex || 1;
         document.getElementById('inp-course-active').checked = !!item.isActive;
+        const notesEl = document.getElementById('inp-course-notes');
+        const rememberEl = document.getElementById('inp-course-remember');
+        const hwTextEl = document.getElementById('inp-course-homework-text');
+        const hwUrlEl = document.getElementById('inp-course-homework-url');
+        const mentorUrlEl = document.getElementById('inp-course-mentor-url');
+        if (notesEl) notesEl.value = item.notes || '';
+        if (rememberEl) rememberEl.value = item.rememberRules || '';
+        if (hwTextEl) hwTextEl.value = item.homeworkText || '';
+        if (hwUrlEl) hwUrlEl.value = item.homeworkUrl || '';
+        if (mentorUrlEl) mentorUrlEl.value = item.mentorUrl || '';
         adminCourseEditCard?.classList.remove('hidden');
         adminCourseEditCard?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       });
@@ -4016,6 +4114,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const level = document.getElementById('inp-course-level')?.value || 'A1';
     const orderIndex = parseInt(document.getElementById('inp-course-order')?.value || '1', 10);
     const isActive = !!document.getElementById('inp-course-active')?.checked;
+    const notes = document.getElementById('inp-course-notes')?.value.trim() ?? '';
+    const rememberRules = document.getElementById('inp-course-remember')?.value.trim() ?? '';
+    const homeworkText = document.getElementById('inp-course-homework-text')?.value.trim() ?? '';
+    const homeworkUrl = document.getElementById('inp-course-homework-url')?.value.trim() ?? '';
+    const mentorUrl = document.getElementById('inp-course-mentor-url')?.value.trim() ?? '';
 
     if (!title) {
       notify('⚠️ Dars nomini kiriting.');
@@ -4029,7 +4132,17 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await fetch(`/api/courses/${editingCourseId}`, {
         method: 'PUT',
         headers,
-        body: JSON.stringify({ level, title, orderIndex, isActive })
+        body: JSON.stringify({
+          level,
+          title,
+          orderIndex,
+          isActive,
+          notes,
+          rememberRules,
+          homeworkText,
+          homeworkUrl,
+          mentorUrl
+        })
       });
       if (res.ok) {
         notify('✅ Video dars yangilandi.');
@@ -4041,6 +4154,192 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } catch (err) {
       notify('❌ Server bilan bog‘lanishda xatolik.');
+    }
+  });
+
+  // ==========================================
+  // ADMIN PANEL: DARS TESTI SAVOLLARINI BOSHQARISH
+  // ==========================================
+  let activeAdminQuizVideoId = null;
+
+  const adminCourseQuizModal = document.getElementById('admin-course-quiz-modal');
+  const adminQuizBackdrop = document.getElementById('admin-quiz-backdrop');
+  const btnCloseAdminQuiz = document.getElementById('btn-close-admin-quiz');
+  const adminQuizVideoTitleEl = document.getElementById('admin-quiz-video-title');
+  const adminQuizListEl = document.getElementById('admin-quiz-list');
+  const adminQuizCountEl = document.getElementById('admin-quiz-count');
+  const inpAdminQuizQuestion = document.getElementById('inp-admin-quiz-question');
+  const inpAdminQuizOptA = document.getElementById('inp-admin-quiz-opt-a');
+  const inpAdminQuizOptB = document.getElementById('inp-admin-quiz-opt-b');
+  const inpAdminQuizOptC = document.getElementById('inp-admin-quiz-opt-c');
+  const inpAdminQuizOptD = document.getElementById('inp-admin-quiz-opt-d');
+  const selAdminQuizCorrect = document.getElementById('sel-admin-quiz-correct');
+  const inpAdminQuizOrder = document.getElementById('inp-admin-quiz-order');
+  const btnAddAdminQuiz = document.getElementById('btn-add-admin-quiz');
+
+  function resetAdminQuizForm(nextOrder = 1) {
+    if (inpAdminQuizQuestion) inpAdminQuizQuestion.value = '';
+    if (inpAdminQuizOptA) inpAdminQuizOptA.value = '';
+    if (inpAdminQuizOptB) inpAdminQuizOptB.value = '';
+    if (inpAdminQuizOptC) inpAdminQuizOptC.value = '';
+    if (inpAdminQuizOptD) inpAdminQuizOptD.value = '';
+    if (selAdminQuizCorrect) selAdminQuizCorrect.value = '0';
+    if (inpAdminQuizOrder) inpAdminQuizOrder.value = String(nextOrder);
+  }
+
+  function closeAdminQuizModal() {
+    adminCourseQuizModal?.classList.add('hidden');
+    activeAdminQuizVideoId = null;
+  }
+
+  btnCloseAdminQuiz?.addEventListener('click', closeAdminQuizModal);
+  adminQuizBackdrop?.addEventListener('click', closeAdminQuizModal);
+
+  function openAdminQuizModal(video) {
+    activeAdminQuizVideoId = video.id;
+    if (adminQuizVideoTitleEl) {
+      adminQuizVideoTitleEl.textContent = `${video.orderIndex}. ${video.title} • ${video.level}`;
+    }
+    resetAdminQuizForm(1);
+    adminCourseQuizModal?.classList.remove('hidden');
+    loadAdminQuizQuestions(video.id);
+  }
+
+  async function loadAdminQuizQuestions(videoId) {
+    if (!adminQuizListEl) return;
+    adminQuizListEl.innerHTML = '<div class="empty-state-text">⏳ Savollar yuklanmoqda...</div>';
+
+    const headers = {};
+    if (tg?.initData) headers['X-Telegram-Init-Data'] = tg.initData;
+
+    try {
+      const res = await fetch(`/api/courses/${videoId}/quiz/admin`, { headers });
+      if (!res.ok) {
+        adminQuizListEl.innerHTML = '<div class="empty-state-text">❌ Test savollarini yuklab bo‘lmadi.</div>';
+        return;
+      }
+
+      const items = await res.json();
+      const list = Array.isArray(items) ? items : [];
+      if (adminQuizCountEl) adminQuizCountEl.textContent = `${list.length} ta`;
+      if (inpAdminQuizOrder) inpAdminQuizOrder.value = String(list.length + 1);
+
+      if (list.length === 0) {
+        adminQuizListEl.innerHTML = '<div class="empty-state-text">Hozircha bu dars uchun test savoli qo‘shilmagan.</div>';
+        return;
+      }
+
+      const labels = ['A', 'B', 'C', 'D'];
+      adminQuizListEl.innerHTML = list.map((q, idx) => {
+        const opts = [q.optionA, q.optionB, q.optionC, q.optionD];
+        const optsHtml = opts
+          .map((val, optIdx) => {
+            if (!val) return '';
+            const isCorrect = q.correctOption === optIdx;
+            return `<div class="admin-quiz-opt-line ${isCorrect ? 'is-correct' : ''}">${isCorrect ? '✅' : '•'} ${labels[optIdx]}: ${escapeHtml(val)}</div>`;
+          })
+          .filter(Boolean)
+          .join('');
+
+        return `
+          <div class="admin-quiz-item">
+            <div class="admin-quiz-item-info">
+              <div class="admin-quiz-item-title">${q.orderIndex || idx + 1}. ${escapeHtml(q.question)}</div>
+              <div class="admin-quiz-options-grid">${optsHtml}</div>
+            </div>
+            <div class="crud-actions">
+              <button type="button" class="action-btn-sm btn-del-admin-quiz" data-id="${q.id}" title="O‘chirish">🗑</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      adminQuizListEl.querySelectorAll('.btn-del-admin-quiz').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const qId = parseInt(btn.getAttribute('data-id'), 10);
+          if (!confirm('Haqiqatan ham ushbu test savolini o‘chirmoqchimisiz?')) return;
+          triggerHaptic('heavy');
+
+          const delHeaders = {};
+          if (tg?.initData) delHeaders['X-Telegram-Init-Data'] = tg.initData;
+
+          try {
+            const delRes = await fetch(`/api/courses/quiz/questions/${qId}`, {
+              method: 'DELETE',
+              headers: delHeaders
+            });
+            if (delRes.ok) {
+              notify('🗑 Test savoli o‘chirildi.');
+              loadAdminQuizQuestions(videoId);
+            } else {
+              notify('⚠️ Savolni o‘chirib bo‘lmadi.');
+            }
+          } catch (delErr) {
+            notify('❌ Server bilan bog‘lanishda xatolik.');
+          }
+        });
+      });
+    } catch (err) {
+      adminQuizListEl.innerHTML = '<div class="empty-state-text">❌ Server bilan bog‘lanishda xatolik.</div>';
+    }
+  }
+
+  btnAddAdminQuiz?.addEventListener('click', async () => {
+    if (!activeAdminQuizVideoId) return;
+    const question = inpAdminQuizQuestion?.value.trim() || '';
+    const optionA = inpAdminQuizOptA?.value.trim() || '';
+    const optionB = inpAdminQuizOptB?.value.trim() || '';
+    const optionC = inpAdminQuizOptC?.value.trim() || null;
+    const optionD = inpAdminQuizOptD?.value.trim() || null;
+    const correctOption = parseInt(selAdminQuizCorrect?.value || '0', 10);
+    const orderIndex = parseInt(inpAdminQuizOrder?.value || '1', 10);
+
+    if (!question || !optionA || !optionB) {
+      notify('⚠️ Savol matni va kamida A, B variantlarni kiriting.');
+      return;
+    }
+    if (correctOption === 2 && !optionC) {
+      notify('⚠️ To‘g‘ri javob C tanlangan, lekin Variant C bo‘sh.');
+      return;
+    }
+    if (correctOption === 3 && !optionD) {
+      notify('⚠️ To‘g‘ri javob D tanlangan, lekin Variant D bo‘sh.');
+      return;
+    }
+
+    btnAddAdminQuiz.disabled = true;
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (tg?.initData) headers['X-Telegram-Init-Data'] = tg.initData;
+
+      const res = await fetch(`/api/courses/${activeAdminQuizVideoId}/quiz/questions`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          initData: tg?.initData || '',
+          question,
+          optionA,
+          optionB,
+          optionC,
+          optionD,
+          correctOption,
+          orderIndex: orderIndex > 0 ? orderIndex : 1
+        })
+      });
+
+      if (res.ok) {
+        notify('✅ Test savoli qo‘shildi.');
+        triggerHaptic('success');
+        resetAdminQuizForm((orderIndex > 0 ? orderIndex : 1) + 1);
+        loadAdminQuizQuestions(activeAdminQuizVideoId);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        notify(`⚠️ Xatolik: ${err.message || 'Saqlab bo‘lmadi'}`);
+      }
+    } catch (err) {
+      notify('❌ Server bilan bog‘lanishda xatolik.');
+    } finally {
+      btnAddAdminQuiz.disabled = false;
     }
   });
 

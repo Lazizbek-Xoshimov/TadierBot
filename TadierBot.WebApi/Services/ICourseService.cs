@@ -22,6 +22,7 @@ public interface ICourseService
     Task<bool> UpdateVideoAsync(int id, CourseVideoUpdateRequest request);
     Task<bool> DeleteVideoAsync(int id);
     Task<bool> UpdateCourseLevelAsync(string level, CourseLevelUpdateRequest request);
+    Task<List<AdminCourseLessonQuizQuestionDto>> GetQuizQuestionsAdminAsync(int videoId);
     Task<int> AddQuizQuestionAsync(int videoId, AdminCreateCourseQuizQuestionRequest request);
     Task<bool> DeleteQuizQuestionAsync(int questionId);
 }

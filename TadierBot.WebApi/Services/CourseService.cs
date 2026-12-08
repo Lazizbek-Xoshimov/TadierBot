@@ -382,6 +382,26 @@ public partial class CourseService : ICourseService
         });
     }
 
+    public async Task<List<AdminCourseLessonQuizQuestionDto>> GetQuizQuestionsAdminAsync(int videoId)
+    {
+        var video = await _courseRepository.GetVideoByIdAsync(videoId)
+            ?? throw new KeyNotFoundException("Video dars topilmadi.");
+
+        var questions = await _courseRepository.GetQuizQuestionsByVideoIdAsync(video.Id);
+        return questions.Select(q => new AdminCourseLessonQuizQuestionDto
+        {
+            Id = q.Id,
+            VideoId = q.VideoId,
+            Question = q.Question,
+            OptionA = q.OptionA,
+            OptionB = q.OptionB,
+            OptionC = q.OptionC,
+            OptionD = q.OptionD,
+            CorrectOption = q.CorrectOption,
+            OrderIndex = q.OrderIndex
+        }).ToList();
+    }
+
     public async Task<int> AddQuizQuestionAsync(int videoId, AdminCreateCourseQuizQuestionRequest request)
     {
         var video = await _courseRepository.GetVideoByIdAsync(videoId)
